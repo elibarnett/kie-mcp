@@ -2,6 +2,39 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.13.0] — 2026-12-07
+
+Closes #148.
+
+### Added
+
+- **ElevenLabs Eleven v4** (`elevenlabs/text-to-speech-v4`) and **Eleven v4 Turbo** (`elevenlabs/text-to-speech-v4-turbo`) as `generate_tts` models `"v4"` and `"v4-turbo"`: 90+ languages with automatic detection, inline audio tags (`[laughs]`, `[whispers]`, `[sighs]`), up to 10,000 characters. New options for these two: `stability`, `similarity_boost`, `language_code` and `audio_effects` (filter, background noise, room, distance, send level, pan; no extra cost).
+- Prices (kie.ai/elevenlabs-v4): **11.2 cr** (v4) and **5.6 cr** (v4 Turbo) per 1,000 characters, **billed per character**. `estimate_only` / `max_credits` now work out `generate_tts` costs from the text length for every model: per character for v4, per started 1,000 characters for Turbo 2.5 (6 cr) and Multilingual V2 (12 cr). Previously every call was estimated at a flat 6 cr.
+- `generate_tts` now reports the cost of each call.
+
+### Changed
+
+- **ElevenLabs voices: kie's current 20-voice set, default Liam.** kie now accepts the same 20 voices for every ElevenLabs model (Adam, Alice, Bill, Brian, Callum, Charlie, Chris, Daniel, Eric, George, Harry, Jessica, Laura, Liam, Lily, Matilda, River, Roger, Sarah, Will) and rejects the rest of the old ~67-voice catalog. The old default, **James**, now fails with `Invalid voice_id`, so the default is now **Liam**. A voice outside the set is refused before anything is submitted, with the list. **Breaking for callers that named a retired voice** (e.g. "Bella", "Viking Bjorn"): pick one of the 20.
+- **`generate_tts` is unpaused.** ElevenLabs text-to-speech works on kie again (live 2026-12-07). `generate_dialogue`, `audio_isolation` and `speech_to_text` with `provider: "elevenlabs"` stay paused until they're re-verified.
+- Live-check watch list: the ElevenLabs probe now tests Text-to-Dialogue V3 with current voices. The old TTS probe used the voice "Rachel", which kie no longer accepts, so it kept reporting ElevenLabs as down after it had recovered.
+
+### Live
+
+| Call | Charged |
+|---|---|
+| Eleven v4, 114 chars, voice Liam (direct API) | 1.23 cr |
+| Turbo 2.5, 114 chars, voice Liam (direct API) | 6 cr |
+| `generate_tts` model v4, 89 chars, default voice (Liam) | 1.01 cr (estimate 1.0) |
+| `generate_tts` model v4-turbo, 89 chars, voice Brian | 0.5 cr (estimate 0.5) |
+| `generate_tts` Turbo 2.5, 89 chars, old default voice James | failed, `Invalid voice_id` — 0 cr |
+| `generate_tts` Turbo 2.5, 89 chars, new default voice (Liam) | 6 cr (estimate 6) |
+
+Total 14.74 cr.
+
+### Not live-verified
+
+- `audio_effects`, `stability`, `similarity_boost` and `language_code` on v4 (passed through as documented).
+
 ## [5.12.1] — 2026-12-07
 
 Closes #150, filed by the weekly live check.
