@@ -268,7 +268,7 @@ Releases are automated by [`.github/workflows/release.yml`](.github/workflows/re
    git tag vX.Y.Z && git push origin vX.Y.Z
    ```
 
-The workflow verifies the tag matches every in-repo version string, publishes to npm with provenance (`NPM_TOKEN` repo secret), and creates the GitHub Release using the matching CHANGELOG section as the notes. A tag whose version doesn't match the code fails fast without publishing. `workflow_dispatch` is an emergency manual publish of the current `package.json` version.
+The workflow verifies the tag matches every in-repo version string, publishes to npm with provenance via npm trusted publishing (OIDC — no token secret; the trusted publisher on npmjs.com is GitHub Actions · `elibarnett/kie-mcp` · `release.yml`), and creates the GitHub Release using the matching CHANGELOG section as the notes. A tag whose version doesn't match the code fails fast without publishing. `workflow_dispatch` is an emergency manual publish of the current `package.json` version.
 
 ## Credits
 
