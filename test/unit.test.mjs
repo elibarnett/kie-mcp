@@ -342,7 +342,7 @@ test('parseTaskLog — dedupe by taskId (last wins), skip junk, cap (issue #43)'
 });
 
 test('resolveVoice — name/id acceptance + catalog on miss (issues #26, 4.0.5)', () => {
-  const id = resolveVoice('Bella');
+  const id = resolveVoice('Laura');
   assert.ok(typeof id === 'string' && id.length > 0, 'resolves a known name to an id');
   assert.equal(resolveVoice(id), id, 'passes through a valid id');
   assert.throws(() => resolveVoice('DefinitelyNotARealVoiceName'), /allowed voice set/, 'unknown throws with catalog');
@@ -761,4 +761,32 @@ test('v5.12.0 — LTX 2.5 (#143) and Kling Image 4.0 (#144)', async () => {
   assert.equal(est('generate_image', { model: 'kling-4-0/long-image', model_options: { skill: 'webpage', resolution: '1k' } }).credits, 99);
   // KIE NSFW Moderation: flat 0.15 cr per check, guarded like the other paid tools
   assert.equal(est('moderate_content', { text: 'a prompt' }).credits, 0.15);
+});
+
+test('ElevenLabs v4 TTS — voices, cost estimate and pause gate (#148, Dec 2026)', async () => {
+  const { TTS_API_MODELS, estimateCallCredits, spendGuard, PRICING } = await import('../server.mjs');
+  assert.equal(TTS_API_MODELS['v4'], 'elevenlabs/text-to-speech-v4');
+  assert.equal(TTS_API_MODELS['v4-turbo'], 'elevenlabs/text-to-speech-v4-turbo');
+  assert.equal(PRICING['elevenlabs/text-to-speech-v4'], 11.2);
+  assert.equal(PRICING['elevenlabs/text-to-speech-v4-turbo'], 5.6);
+  // One 20-voice set for every ElevenLabs model (kie cut the old ~67-voice catalog).
+  const { ELEVENLABS_VOICES } = await import('../server.mjs');
+  assert.equal(ELEVENLABS_VOICES.length, 20);
+  assert.equal(resolveVoice('liam'), 'TX3LPaxmHKxFdv7VOQHJ');
+  assert.equal(resolveVoice(undefined), 'TX3LPaxmHKxFdv7VOQHJ', 'default voice is Liam');
+  assert.throws(() => resolveVoice('James'), /allowed voice set/, 'retired voice refused before submitting');
+  // v4: billed per character. Turbo 2.5 / Multilingual: per started 1,000 chars.
+  const text = 'x'.repeat(1500);
+  assert.equal(estimateCallCredits('generate_tts', { model: 'v4', text }).credits, 16.8);
+  assert.equal(estimateCallCredits('generate_tts', { model: 'v4-turbo', text }).credits, 8.4);
+  assert.equal(estimateCallCredits('generate_tts', { text }).credits, 12, 'turbo-2-5: 2 started blocks × 6');
+  assert.equal(estimateCallCredits('generate_tts', { model: 'multilingual-v2', text: 'hi' }).credits, 12);
+  assert.match(spendGuard('generate_tts', { model: 'v4', text, estimate_only: true }).content[0].text, /16\.8 credits/);
+});
+
+test('ElevenLabs pause — generate_tts runs, dialogue stays gated (Dec 2026)', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+  const gate = src.match(/const ELEVENLABS_TOOLS = new Set\(\[([^\]]*)\]\)/)[1];
+  assert.ok(!gate.includes('generate_tts'), 'generate_tts is unpaused');
+  assert.ok(gate.includes('generate_dialogue'), 'dialogue still paused');
 });

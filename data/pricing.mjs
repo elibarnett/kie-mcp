@@ -256,6 +256,8 @@ export const PRICING = {
   'google/gemini-3-8-flash-lite-tts': 1.26,
   'elevenlabs/text-to-speech-turbo-2-5': 6,  // per 1000 chars, ceil-rounded (empirical 2026-06-11: 35/150/600 chars→6, 1500→12, 3000→18)
   'elevenlabs/text-to-speech-multilingual-v2': 12, // per 1000 chars, ceil-rounded (empirical 2026-06-11: 33/150 chars→12, 1500→24)
+  'elevenlabs/text-to-speech-v4': 11.2,       // per 1000 chars, billed per character (published kie.ai/elevenlabs-v4; live 2026-12-07: 114 chars→1.23)
+  'elevenlabs/text-to-speech-v4-turbo': 5.6,  // per 1000 chars, billed per character (published kie.ai/elevenlabs-v4)
   'elevenlabs/text-to-dialogue-v3': 14, // per 1000 chars, linear no rounding (empirical 2026-06-11: 67 chars→0.98, 1330→18.62)
   'elevenlabs/audio-isolation': 3,     // flat
   'elevenlabs/speech-to-text': 3,

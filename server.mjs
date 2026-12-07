@@ -49,14 +49,12 @@ const RAW_DIR = join(PROJECT_ROOT, 'kie/assets/raw');
 // only needs to exist as a field — set KIE_CALLBACK_URL to receive real ones.
 const SUNO_CALLBACK_URL = process.env.KIE_CALLBACK_URL || 'https://example.com/kie-mcp-callback';
 
-// kie.ai restricts ElevenLabs TTS/dialogue to this curated voice set —
-// arbitrary ElevenLabs voice IDs are rejected with "This voice is not
-// within the range of allowed options". Catalog scraped from
-// docs.kie.ai/market/elevenlabs/text-to-speech-turbo-2-5 (2026-06-11);
-// both TTS models and text-to-dialogue-v3 share it.
+// kie.ai restricts every ElevenLabs model to one curated 20-voice set
+// (data/voices.mjs, from docs.kie.ai/market/elevenlabs/* 2026-12-07) —
+// arbitrary ElevenLabs voice IDs are rejected ("Invalid voice_id").
 
-// Accepts a curated voice ID or case-insensitive voice name ("Bella",
-// "Viking Bjorn"). Throws with the full catalog on a miss so tool callers
+// Accepts a curated voice ID or case-insensitive voice name ("Liam",
+// "George"). Throws with the full catalog on a miss so tool callers
 // can self-correct without burning a kie request.
 function resolveVoice(value) {
   if (!value) return DEFAULT_VOICE_ID;
@@ -337,6 +335,19 @@ function estimateCallCredits(name, args = {}) {
     const per = flash ? 3.24 : (args.size === '2K' ? 14 : 7);
     const layers = args.prompt ? 3 : 12;
     return { credits: fmt(per * layers), basis: `${per} cr per output layer × ~${layers} layers (${args.prompt ? 'typical for a named split' : 'a prompt-less split can return ~12'}) — the real layer count decides`, uncertain: true };
+  }
+  if (name === 'generate_tts') {
+    const key = TTS_API_MODELS[args.model || 'turbo-2-5'];
+    const p = PRICING[key];
+    if (typeof p !== 'number') return null;
+    const chars = String(args.text || '').length;
+    // Eleven v4 / v4 Turbo bill the actual character count; Turbo 2.5 and
+    // Multilingual V2 bill every started block of 1,000 characters.
+    if (/text-to-speech-v4/.test(key)) {
+      return { credits: fmt(p * chars / 1000), basis: `${key}: ${p} cr per 1,000 chars × ${chars} chars (billed per character)`, uncertain: PRICING_ESTIMATED.has(key) };
+    }
+    const blocks = Math.max(1, Math.ceil(chars / 1000));
+    return { credits: fmt(p * blocks), basis: `${key}: ${p} cr per started 1,000 chars × ${blocks} (${chars} chars)`, uncertain: PRICING_ESTIMATED.has(key) };
   }
   if (name === 'generate_gemini_tts') {
     const key = GEMINI_TTS_KEYS[args.model] || 'google/gemini-3-1-flash-tts';
@@ -904,14 +915,21 @@ async function pollOnce(method, path) {
   }
 }
 
-// ElevenLabs on kie has failed every task (generic "Internal Error", 0 credits)
-// since 2026-09-22 21:50 UTC — re-verified 2026-09-23, 09-28 and 10-05 on kie's
+// ElevenLabs on kie failed every task (generic "Internal Error", 0 credits)
+// from 2026-09-22 21:50 UTC — re-verified 2026-09-23, 09-28 and 10-05 on kie's
 // own docs-example inputs. Fail fast with a pointer instead of a doomed round
 // trip. Set to null (or KIE_ELEVENLABS_ENABLED=1) once kie restores it.
-const ELEVENLABS_PAUSED = 'ElevenLabs on kie.ai has failed every request since 2026-09-22 (upstream "Internal Error"; nothing is charged).';
-const ELEVENLABS_TOOLS = new Set(['generate_tts', 'generate_dialogue', 'audio_isolation', 'speech_to_text']);
+// TTS works again (2026-12-07: Turbo 2.5 and Eleven v4 both succeeded live), so
+// generate_tts is no longer gated; the tools below are still unverified.
+const ELEVENLABS_PAUSED = 'ElevenLabs on kie.ai failed every request from 2026-09-22 (upstream "Internal Error"; nothing is charged). Text-to-speech works again (generate_tts); this tool has not been re-verified yet.';
+const ELEVENLABS_TOOLS = new Set(['generate_dialogue', 'audio_isolation', 'speech_to_text']);
+const TTS_API_MODELS = {
+  'turbo-2-5': 'elevenlabs/text-to-speech-turbo-2-5',
+  'multilingual-v2': 'elevenlabs/text-to-speech-multilingual-v2',
+  'v4': 'elevenlabs/text-to-speech-v4',
+  'v4-turbo': 'elevenlabs/text-to-speech-v4-turbo',
+};
 const ELEVENLABS_FALLBACK = {
-  generate_tts: 'Use generate_gemini_tts instead (30 voices, style direction; model "flash-3.8" ≈1.9 cr/min, "flash-lite" ≈1.3 cr/min).',
   generate_dialogue: 'Use generate_gemini_tts with speakers + dialogue_turns instead (up to 2 speakers).',
   audio_isolation: 'No kie alternative right now — clean the audio locally (e.g. ffmpeg afftdn/arnndn, or Demucs/UVR).',
   speech_to_text: 'Omit provider (or use provider="nemotron") — NVIDIA Nemotron 3.5 Transcribe, 0.3 cr/min.',
@@ -1333,7 +1351,7 @@ function renderProfileBrief(profile, request) {
   return lines.join('\n');
 }
 
-const SERVER_INFO = { name: 'kie-art', version: '5.12.1' };
+const SERVER_INFO = { name: 'kie-art', version: '5.13.0' };
 const SERVER_CAPS = { capabilities: { tools: {}, prompts: {} } };
 
 // Handler functions — extracted so they can be registered on multiple server instances (HTTP sessions)
@@ -1566,22 +1584,36 @@ const handleListToolsBase = async () => ({
     },
     {
       name: 'generate_tts',
-      description: `Generate speech from text using ElevenLabs via kie.ai. Supports Turbo 2.5 (fast) and Multilingual V2 (high quality). Downloads to kie/assets/raw/.`,
+      description: `Generate speech from text using ElevenLabs via kie.ai. Models: Eleven v4 ("v4", NEW Dec 2026 — most expressive, 90+ languages, inline audio tags like [laughs] [whispers], 11.2 cr per 1,000 chars billed per character), Eleven v4 Turbo ("v4-turbo", low latency, 5.6 cr per 1,000 chars per character), Turbo 2.5 (default, 6 cr per started 1,000 chars) and Multilingual V2 (12 cr per started 1,000 chars). 20 voices (default Liam). Downloads to kie/assets/raw/.`,
       inputSchema: {
         type: 'object',
         properties: {
           wait: { type: 'boolean', default: true, description: 'Set false to submit and return immediately with the task_id (async mode) — then poll with check_task and fetch with download_result. Recommended for long generations to avoid client-side watchdog timeouts.' },
           max_wait_seconds: { type: 'number', minimum: 30, maximum: 3600, description: 'Override the blocking-mode polling budget in seconds (defaults: image 600, video 900, audio 300, speech 300). Ignored when wait=false.' },
-          text: { type: 'string', description: 'Text to synthesize into speech' },
+          text: { type: 'string', description: 'Text to synthesize into speech (v4 / v4-turbo: up to 10,000 chars; inline audio tags like [laughs], [whispers], [sighs] count as characters)' },
           voice_id: {
             type: 'string',
-            description: 'Voice name (e.g. "Bella", "Viking Bjorn", "Aria") or kie voice ID. kie.ai only accepts its curated ~67-voice set — arbitrary ElevenLabs voice IDs are rejected. An unknown value returns the full catalog. Optional — defaults to James.',
+            description: 'Voice name or kie voice ID. kie accepts only these 20 voices (all models): Adam, Alice, Bill, Brian, Callum, Charlie, Chris, Daniel, Eric, George, Harry, Jessica, Laura, Liam, Lily, Matilda, River, Roger, Sarah, Will. Arbitrary ElevenLabs voice IDs are rejected; an unknown value returns the list with descriptions. Optional — defaults to Liam.',
           },
           model: {
             type: 'string',
-            enum: ['turbo-2-5', 'multilingual-v2'],
+            enum: ['turbo-2-5', 'multilingual-v2', 'v4', 'v4-turbo'],
             default: 'turbo-2-5',
-            description: 'turbo-2-5=fast, multilingual-v2=high quality with language support',
+            description: 'turbo-2-5=fast; multilingual-v2=high quality with language support; v4=Eleven v4, most expressive (audio tags, 90+ languages, auto language detection); v4-turbo=low-latency Eleven v4',
+          },
+          stability: { type: 'number', minimum: 0, maximum: 1, description: 'v4 / v4-turbo only: voice stability 0–1 (default 0.5). Lower = more expressive and varied, higher = steadier.' },
+          similarity_boost: { type: 'number', minimum: 0, maximum: 1, description: 'v4 / v4-turbo only: how closely to match the original voice, 0–1 (default 0.75).' },
+          audio_effects: {
+            type: 'object',
+            description: 'v4 / v4-turbo only, no extra cost: { filter_preset_id: old_radio|robot|cheap_microphone|phone|low_quality_phone|bright_phone, background_noise_id: call_center|cafe|city|keyboard, environment_id: small_room|big_room|hall|tunnel|street|valley|forest, distance 0–1 (0 = close to the mic), send_level 0–1 (reverb amount, needs environment_id), pan -1–1 }. Each may be used alone or combined.',
+            properties: {
+              filter_preset_id: { type: 'string', enum: ['old_radio', 'robot', 'cheap_microphone', 'phone', 'low_quality_phone', 'bright_phone'] },
+              background_noise_id: { type: 'string', enum: ['call_center', 'cafe', 'city', 'keyboard'] },
+              environment_id: { type: 'string', enum: ['small_room', 'big_room', 'hall', 'tunnel', 'street', 'valley', 'forest'] },
+              distance: { type: 'number', minimum: 0, maximum: 1 },
+              send_level: { type: 'number', minimum: 0, maximum: 1 },
+              pan: { type: 'number', minimum: -1, maximum: 1 },
+            },
           },
           speed: {
             type: 'number',
@@ -1589,7 +1621,7 @@ const handleListToolsBase = async () => ({
           },
           language_code: {
             type: 'string',
-            description: 'Language code for multilingual-v2 (e.g. "en", "es", "fr", "ja")',
+            description: 'Language code for multilingual-v2, v4 and v4-turbo (e.g. "en", "es", "fr", "ja"). v4 detects the language automatically — set it only for short or mixed-language text.',
           },
           filename: { type: 'string', description: 'Output filename. Auto-generated if omitted.' },
           download_dir: { type: 'string', description: 'Absolute directory to save the file(s) into (created if missing). Defaults to the server\'s kie/assets/raw/. Must be absolute — the MCP server\'s working directory is not the caller\'s.' },
@@ -1611,7 +1643,7 @@ const handleListToolsBase = async () => ({
               type: 'object',
               properties: {
                 text: { type: 'string', description: 'Line of dialogue' },
-                voice: { type: 'string', description: 'Voice name (e.g. "Bella") or kie voice ID for this speaker — kie.ai only accepts its curated voice set; unknown values return the full catalog' },
+                voice: { type: 'string', description: 'Voice name (e.g. "Liam", "Laura") or kie voice ID for this speaker — kie.ai only accepts its curated voice set; unknown values return the full catalog' },
               },
               required: ['text', 'voice'],
             },
@@ -2789,17 +2821,30 @@ const handleCallToolInner = async (request) => {
       }
 
       case 'generate_tts': {
-        const { text, voice_id, model: ttsModel = 'turbo-2-5', speed, language_code, filename } = args;
+        const { text, voice_id, model: ttsModel = 'turbo-2-5', speed, language_code, stability, similarity_boost, audio_effects, filename } = args;
 
         const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const outFilename = sanitizeFilename(filename) || `tts-${ts}.mp3`;
         let outPath = join(resolveOutputDir(args), outFilename);
 
-        const apiModel = ttsModel === 'multilingual-v2' ? 'elevenlabs/text-to-speech-multilingual-v2' : 'elevenlabs/text-to-speech-turbo-2-5';
-        // kie.ai requires a voice (422 "voiceId cannot be empty" without one) despite docs claiming a server-side default
-        const input = { text, voice: resolveVoice(voice_id), output_format: 'mp3_44100_128' };
-        if (speed !== undefined && ttsModel === 'multilingual-v2') input.speed = speed;
-        if (language_code && ttsModel === 'multilingual-v2') input.language_code = language_code;
+        const apiModel = TTS_API_MODELS[ttsModel];
+        if (!apiModel) return { content: [{ type: 'text', text: `Unknown model "${ttsModel}". Use one of: ${Object.keys(TTS_API_MODELS).join(', ')}.` }], isError: true };
+        const isV4 = ttsModel === 'v4' || ttsModel === 'v4-turbo';
+        let input;
+        if (isV4) {
+          // Eleven v4: no output_format / speed; 10,000-char cap.
+          if (String(text || '').length > 10000) return { content: [{ type: 'text', text: `generate_tts: text is ${text.length} chars — Eleven v4 accepts up to 10,000.` }], isError: true };
+          input = { text, voice: resolveVoice(voice_id) };
+          if (stability !== undefined) input.stability = stability;
+          if (similarity_boost !== undefined) input.similarity_boost = similarity_boost;
+          if (language_code) input.language_code = language_code;
+          if (audio_effects && Object.keys(audio_effects).length) input.audio_effects = audio_effects;
+        } else {
+          // kie.ai requires a voice (422 "voiceId cannot be empty" without one) despite docs claiming a server-side default
+          input = { text, voice: resolveVoice(voice_id), output_format: 'mp3_44100_128' };
+          if (speed !== undefined && ttsModel === 'multilingual-v2') input.speed = speed;
+          if (language_code && ttsModel === 'multilingual-v2') input.language_code = language_code;
+        }
 
         const result = await kieRequest('POST', '/api/v1/jobs/createTask', { model: apiModel, input });
         const taskId = result.data?.taskId || result.taskId;
@@ -2812,7 +2857,10 @@ const handleCallToolInner = async (request) => {
         if (urls.length === 0) return { content: [{ type: 'text', text: `TTS task ${taskId} done but no URLs found.` }] };
 
         outPath = await downloadToFile(urls[0], outPath);
-        return { content: [{ type: 'text', text: `✅ TTS generated!\nModel: ${apiModel}\nText: "${text.slice(0, 80)}"\nDownloaded to: ${outPath}` }] };
+        const actual = pollResult?.creditsConsumed;
+        const est = estimateCallCredits('generate_tts', args);
+        const cost = typeof actual === 'number' ? `${actual} credits (~$${(actual * 0.005).toFixed(3)}) [actual]` : est ? `~${est.credits} credits — ${est.basis} [estimate]` : 'unknown';
+        return { content: [{ type: 'text', text: `✅ TTS generated!\nModel: ${apiModel}\nText: "${text.slice(0, 80)}"\nCost: ${cost}\nDownloaded to: ${outPath}` }] };
       }
 
       case 'generate_dialogue': {
@@ -2830,7 +2878,7 @@ const handleCallToolInner = async (request) => {
           const v = line.voice ?? line.voice_id;
           if (!v) {
             const catalog = ELEVENLABS_VOICES.map((x) => `${x.name}${x.vibe ? ` — ${x.vibe}` : ''} (${x.id})`).join('\n');
-            throw new Error(`dialogue[${i}] has no voice. Every line needs a "voice" (name like "Bella" or kie voice ID) so speakers are distinguishable. Allowed voices:\n${catalog}`);
+            throw new Error(`dialogue[${i}] has no voice. Every line needs a "voice" (name like "Liam" or kie voice ID) so speakers are distinguishable. Allowed voices:\n${catalog}`);
           }
           const { voice_id: _alias, ...rest } = line;
           return { ...rest, voice: resolveVoice(v) };  // resolveVoice throws with the catalog on unknown values
@@ -4038,5 +4086,6 @@ export {
   MODEL_REGISTRY,
   VIDEO_MODEL_REGISTRY,
   ELEVENLABS_VOICES,
+  TTS_API_MODELS,
   RAW_DIR,
 };

@@ -62,7 +62,7 @@ Just ask Claude things like:
 - **Suno**: Music Gen, Extend, Cover, Add Instrumental/Vocals, Replace Section, Lyrics, Sounds, Sound Effects, MIDI, Music Video, Cover Art, Mashup, Persona, Timestamped Lyrics, Boost Style, Vocal Separation, WAV, Custom Voice cloning (experimental)
 - **Suno Speech** (NEW Nov 2026): `generate_speech` — expressive spoken audio from a scene prompt or your own script (tone, variety, gender, background music), 12 cr per request
 - **NVIDIA Nemotron 3.5 Transcribe** (NEW): `speech_to_text` default — 0.3 cr per minute, ≤60 min, 32 languages, word timings + speaker labels, translation
-- **ElevenLabs**: TTS (Turbo 2.5 + Multilingual V2), Text-to-Dialogue V3, Audio Isolation, Speech-to-Text
+- **ElevenLabs**: TTS (Eleven v4 + v4 Turbo, Turbo 2.5, Multilingual V2), Text-to-Dialogue V3, Audio Isolation, Speech-to-Text (dialogue, isolation and ElevenLabs speech-to-text are still paused)
 - **Google Gemini TTS** (NEW): style-directed speech, 30 voices, 2-speaker dialogue, inline tone tags — ~4.2 cr/min
 
 ### Utility
@@ -144,7 +144,7 @@ To reach it remotely, put it behind a tunnel (ngrok / Cloudflare Tunnel) or a re
 | `KIE_PROJECT_ROOT` | no | Server-wide default for where generated files are saved (default: server cwd; files go to `$KIE_PROJECT_ROOT/kie/assets/raw/`). Per-call `download_dir` (absolute path) on any file-writing tool overrides this |
 | `KIE_MCP_PORT` | no | Port for HTTP mode (default: 3100) |
 | `KIE_SUNO_API` | no | `legacy` sends Suno tools to kie's old Suno endpoints. Default since 5.5.0 is kie's new market API (`ai-music-api/*`), which reports the actual credits charged. MIDI, mashup and voice cloning always use the old endpoints |
-| `KIE_ELEVENLABS_ENABLED` | no | `1` re-enables the ElevenLabs tools (paused since 5.4.0 while kie's ElevenLabs integration fails) |
+| `KIE_ELEVENLABS_ENABLED` | no | `1` re-enables the still-paused ElevenLabs tools (dialogue, audio isolation, ElevenLabs speech-to-text; paused since 5.4.0). `generate_tts` works again since 5.13.0 |
 | `KIE_MAX_CREDITS_PER_CALL` | no | Default spending cap per tool call, in credits. Calls whose estimate exceeds it are refused before submission; a per-call `max_credits` overrides it |
 | `KIE_MCP_AUTH_TOKEN` | HTTP mode | Bearer token HTTP clients must send (`Authorization: Bearer …`). The server refuses to start in HTTP mode without it |
 | `KIE_MCP_HOST` | no | HTTP bind address (default `127.0.0.1`). Set `0.0.0.0` only inside a container or behind a firewall |

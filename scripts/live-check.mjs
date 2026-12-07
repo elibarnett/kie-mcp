@@ -28,10 +28,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // can be updated (e.g. unpause ElevenLabs). Keep probes cheap — a failure costs 0.
 export const WATCH_LIST = [
   {
-    label: 'ElevenLabs TTS (paused in the MCP since 5.4.0)',
-    model: 'elevenlabs/text-to-speech-turbo-2-5',
-    input: { text: 'Live check.', voice: 'Rachel' },
-    onRecovery: 'ElevenLabs works again — set ELEVENLABS_PAUSED = null in server.mjs (or KIE_ELEVENLABS_ENABLED=1) and release.',
+    // generate_tts was unpaused 2026-12-07 (TTS works again). Probe dialogue next;
+    // the old TTS probe used voice "Rachel", which kie no longer accepts, so it
+    // kept "failing" after ElevenLabs had recovered. A success costs ~0.15 cr.
+    label: 'ElevenLabs Text-to-Dialogue (still paused in the MCP)',
+    model: 'elevenlabs/text-to-dialogue-v3',
+    input: { dialogue: [{ text: 'Live check.', voice: 'Liam' }, { text: 'Still here.', voice: 'Laura' }] },
+    onRecovery: 'ElevenLabs dialogue works again — remove generate_dialogue from ELEVENLABS_TOOLS in server.mjs (and re-test audio_isolation / speech_to_text provider=elevenlabs) and release.',
   },
   {
     label: 'GPT Image 2.6 Economy — GIF output (failing since launch, 2026-11-05)',
