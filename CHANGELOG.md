@@ -2,6 +2,22 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.12.1] — 2026-12-07
+
+Closes #150, filed by the weekly live check.
+
+### Fixed
+
+- **Security:** bumped the transitive `cross-spawn` (via `@modelcontextprotocol/sdk`) from 7.0.6 to 7.1.2 with `npm audit fix`, clearing a critical advisory (Windows command / argument injection: GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f). `npm audit` now reports 0 vulnerabilities. Lockfile only; no code or tool changes.
+
+### Live
+
+No paid calls — dependency fix only, verified with `npm audit`, `npm run check`, `npm test` and `npm run smoke`.
+
+### Not live-verified
+
+- Nothing new to verify: no models, tools or prices changed.
+
 ## [5.12.0] — 2026-11-23
 
 Closes #133, #134, #135, #136, #137, #138, #139, #140, #141, #143, #144, #145, all filed by the weekly live check.
