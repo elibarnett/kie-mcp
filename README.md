@@ -27,7 +27,7 @@ Just ask Claude things like:
 
 ### Image (60+)
 - **OpenAI**: GPT Image 2.6 Flare / Sunburst / Economy (NEW Nov 2026; Economy 5 cr flat, animated GIF), GPT Image 2.5 Flare / Sunburst (NEW — 1K-4K, transparent background), GPT Image 2, GPT-4o Image, GPT Image 1.5
-- **Google**: Nano Banana 2.1 (NEW, 4 cr), Nano Banana 2 / 2 Lite / Pro / Edit / Original, Imagen 4 (Fast/Standard/Ultra)
+- **Google**: Nano Banana 3 (NEW Dec 2026 — 4 / 6 / 9 / 18 cr at 1K–8K, transparent background, mask inpainting, video reference), Nano Banana 2.1 (4 cr), Nano Banana 2 / 2 Lite / Pro / Edit / Original, Imagen 4 (Fast/Standard/Ultra)
 - **Black Forest Labs**: FLUX 3 Klein T2I + Edit (NEW, 1.6 cr), Flux Kontext Pro/Max, Flux 2 Pro/Flex
 - **ByteDance**: Seedream 5.5 (NEW Nov 2026 — 3.6 cr @1K, 6.3 @2K, transparent background, T2I + I2I + layer decomposition), Seedream 3.0 / 4.0 / 4.5 / 5.0 Lite
 - **MiniMax H3 Image** (NEW Nov 2026): text-to-image + 16-reference editing, 1.8 cr at 1K/2K, 5.5 cr at 4K, exact custom sizes
@@ -52,7 +52,7 @@ Just ask Claude things like:
 - **Google Gemini Omni**: 1.2 Flash (NEW Nov 2026 — any 3-15s, 4 / 9 / 10 / 22 cr/s at 360p-4K, video edit, plus Extend), Video + 1.1 Flash (NEW — first→last-frame mode, 360p-4K; image/voice/video/character references)
 - **MiniMax Hailuo**: H3 (NEW — 2K + native stereo audio, image+video+audio references, first→last-frame I2V), 2.3 Pro/Standard, 02 Pro/Standard
 - **xAI Grok Imagine**: Video 1.5 preview (NEW — I2V with native audio, cheapest audio video), T2V, I2V, Upscale, Extend
-- **Avatar / lip-sync**: OmniHuman 2.0 (NEW — 14 cr/s, up to 5-minute audio), OmniHuman 1.5 (NEW — audio-driven full-body avatar + free subject-detection + human-identification utilities), Volcengine Video Lip-Sync (NEW — re-dub existing footage), Kling AI Avatar, Infinitalk
+- **Avatar / lip-sync**: LongCat Avatar 1.6 (NEW Dec 2026 — 6 / 12 cr/s at 480p / 720p, 1–180 s audio), OmniHuman 2.0 (NEW — 14 cr/s, up to 5-minute audio), OmniHuman 1.5 (NEW — audio-driven full-body avatar + free subject-detection + human-identification utilities), Volcengine Video Lip-Sync (NEW — re-dub existing footage), Kling AI Avatar, Infinitalk
 - **PixVerse V6 / V6 Max** (V6 Max NEW: higher-quality T2V/I2V): T2V, I2V (viral templates), Transition (first→last morph), Fusion R2V (@ref_name), Extend — budget all-rounder with native audio
 - **Runway**: Aleph, Aleph Edit, Extend
 - **Kie Video Upscale** (NEW Nov 2026): `upscale_video` — any video ≤60 s to 1080P / 2K / 4K, 1.5 / 3 / 6 cr per second

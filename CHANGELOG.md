@@ -2,6 +2,42 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.13.0] — 2026-12-14
+
+Closes #156 and #159, both filed by the weekly live check.
+
+Prices are kie's published rates, read from its marketing pages on 2026-12-14. Both new slugs were confirmed with a deliberately invalid request (kie answers with a validation error and charges nothing). Every option name, enum value and limit was checked against kie's docs.
+
+### Added
+
+- **Nano Banana 3** (`nano-banana-3`, #156): **4 / 6 / 9 / 18 cr** at 1K / 2K / 4K / 8K (default 1K). It takes up to 14 references (10 objects + 4 characters) and 15 aspect ratios including 1:4, 4:1, 1:8 and 8:1. New options:
+  - `background` auto / transparent / opaque (alpha PNG or WebP)
+  - `video_url`, a YouTube or MP4/MOV/WebM reference video
+  - `mask_url`, PNG inpainting with at most 13 images
+
+  Mask conflicts are rejected before submitting: no image, a non-`auto` aspect ratio, a transparent or opaque background, or `video_url`. `output_format` is auto / png / jpeg / jpg / webp and is left to kie unless set.
+- **LongCat Avatar 1.6** (`longcat/avatar-1-6`, #159): one image of a single speaking subject plus speech or singing audio (1–180 s) makes a lip-synced talking video at 25 fps, as long as the audio. **6 / 12 cr per second** at 480p / 720p (default 720p), billed on the audio length. Pass `model_options.audio_duration` for an exact estimate. Optional prompt (≤ 2,000 chars) and `seed`.
+
+### Live
+
+| Call | Charged | MCP estimate |
+|---|---|---|
+| `longcat/avatar-1-6`, 480p, 4.5 s audio (kie's docs example) | 27 cr | 27 cr (6 cr/s × 4.5 s) |
+| same call again, with balance captured before and after | 27 cr (balance 1964.79 → 1937.79) | 27 cr |
+
+The first call's before-balance wasn't captured (a bug in the test script), so the call was repeated once to verify against the balance. Total: 54 cr.
+
+### Not live-verified
+
+- `nano-banana-3`: published price only (PRICING_ESTIMATED), and the 8K tier and the background, video and mask options weren't measured. It reuses the Nano Banana 2.1 handler and resolution-tier pricing shape.
+- `longcat/avatar-1-6` at 720p: only 480p was measured.
+
+### Held (not in this release)
+
+- #157 Nano Banana 3 Upscale / Segment / Layer Decomposition: needs a decision on tool shape, and bills per output image.
+- #158 HappyWan Video + Video Prime: needs a decision on the default duration, adds input-video billing at a separate rate, and its paid tests don't fit the budget.
+- #147 MAGI-2, #148 ElevenLabs V4, #149 Seed Audio 1.5: still on hold from earlier runs.
+
 ## [5.12.1] — 2026-12-07
 
 Closes #150, filed by the weekly live check.
