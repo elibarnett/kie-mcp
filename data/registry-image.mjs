@@ -726,6 +726,38 @@ export const MODEL_REGISTRY = {
       return input;
     },
   },
+  'nano-banana-3': {
+    name: 'Nano Banana 3',
+    description: 'NEW (Dec 2026) — Google Nano Banana 3: 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K. Up to 14 references (10 objects + 4 characters), 15 aspect ratios incl. 1:8 / 8:1, native transparent or opaque background, a reference video (video_url: YouTube or MP4/MOV/WebM), and mask inpainting (mask_url). Same 1K-4K price as Nano Banana 2.1, plus an 8K tier.',
+    capabilities: ['photorealistic', 'illustration', 'text-rendering', 'editing', 'multi-reference', 'inpainting', 'transparent-background', 'product-photography', 'high-resolution', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'nano-banana-3',
+    aspectRatios: ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1', '1:8', '8:1', 'auto'],
+    maxPromptChars: 20000,
+    research: { verdict: 'Nano Banana 3 reached kie in December 2026 at 4 / 6 / 9 / 18 cr (1K / 2K / 4K / 8K) — the 1K-4K prices of Nano Banana 2.1 with an 8K tier on top. The request surface adds three things to the family: background (auto / transparent / opaque, real alpha PNG or WebP), video_url (a public YouTube link or a video file as a reference) and mask_url (PNG inpaint mask, white = change). Up to 14 references: 10 high-fidelity objects + 4 characters. Not yet live-tested in this MCP; prices are kie\'s published rates.', bestFor: ['the Nano Banana default when transparent assets, masked edits or 8K are needed', 'product / sticker / icon cut-outs with a real alpha channel', 'frames drawn from a reference video', 'reference-driven edits with up to 14 images'], weaknesses: ['8K is slower', 'mask_url needs aspect_ratio auto, no transparent/opaque background and no video_url', 'not yet measured live on kie'], costEfficiency: '4 cr @1K, 6 @2K, 9 @4K, 18 @8K (published, not live-verified 2026-12-14).', comparedTo: { 'nano-banana-2-1': 'Same 1K-4K price; NB3 adds 8K, 14 refs, transparent background, video reference and masks.', 'nano-banana-2': 'NB3 is half of NB2\'s 8 / 12 / 18 cr and adds 8K.' }, lastResearched: '2026-12-14', sources: ['https://docs.kie.ai/market/google/nano-banana-3', 'https://kie.ai/nano-banana-3'] },
+    options: {
+      resolution: { type: 'string', enum: ['1K', '2K', '4K', '8K'], default: '1K', description: '4 / 6 / 9 / 18 cr' },
+      background: { type: 'string', enum: ['auto', 'transparent', 'opaque'], default: 'auto', description: 'transparent = alpha PNG (or WebP); describe only the subject. References must be PNG/JPEG when not auto' },
+      output_format: { type: 'string', enum: ['auto', 'png', 'jpeg', 'jpg', 'webp'], default: 'auto', description: 'auto = JPEG usually, PNG with a transparent background' },
+      video_url: { type: 'string', description: 'Optional reference video: public YouTube link or MP4/MOV/WebM URL (≤ 100 MB, ≤ 10 min). Not with mask_url' },
+      mask_url: { type: 'string', description: 'Optional inpaint mask (PNG, same size as the first image; white = change, black = keep). Needs image_urls (first = image to edit, ≤ 13), aspect_ratio auto, background auto, no video_url' },
+    },
+    buildInput(prompt, aspectRatio, imageUrls, opts) {
+      const ar = aspectRatio || 'auto';
+      const bg = opts.background || 'auto';
+      if (opts.mask_url) {
+        if (!imageUrls?.length) throw new Error('nano-banana-3 mask_url needs the image to edit in image_urls (first image)');
+        if (ar !== 'auto') throw new Error('nano-banana-3 mask_url needs aspect_ratio "auto"');
+        if (bg !== 'auto') throw new Error('nano-banana-3 mask_url cannot be combined with a transparent or opaque background');
+        if (opts.video_url) throw new Error('nano-banana-3 mask_url cannot be combined with video_url');
+      }
+      const input = { prompt, aspect_ratio: ar, resolution: opts.resolution || '1K' };
+      if (imageUrls?.length) input.image_input = imageUrls.slice(0, opts.mask_url ? 13 : 14);
+      if (bg !== 'auto') input.background = bg;
+      for (const k of ['output_format', 'video_url', 'mask_url']) if (opts[k] !== undefined) input[k] = opts[k];
+      return input;
+    },
+  },
   'nano-banana-2-lite': {
     name: 'Nano Banana 2 Lite',
     description: 'NEW (June 30, 2026) — Gemini 3.1 Flash-Lite Image. ~4s generation, 1K-only, 4 cr (empirical — kie advertises 3). The drafting/high-volume tier of the NB2 family; replaces the original Nano Banana.',

@@ -1946,6 +1946,32 @@ export const VIDEO_MODEL_REGISTRY = {
       return input;
     },
   },
+  'longcat/avatar-1-6': {
+    name: 'LongCat Avatar 1.6',
+    description: 'NEW (Dec 2026) — LongCat Avatar 1.6 audio-driven avatar: one image of a single speaking subject (person, cartoon or 3D character) + speech or singing audio (1-180 s) → lip-synced talking video at 25 fps, as long as the audio. 6 / 12 cr per second at 480p / 720p (default 720p) — the cheapest avatar here after Infinitalk. Optional prompt (≤ 2,000 chars) steers expression, head/hand movement and camera.',
+    capabilities: ['avatar', 'lip-sync', 'character', 'animation', 'audio-driven', 'budget', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'longcat/avatar-1-6',
+    billedOnAudio: true,
+    maxPromptChars: 2000,
+    requiresImage: true,
+    aspectRatios: [],
+    research: { verdict: 'LongCat Avatar 1.6 reached kie in December 2026: image + audio → talking/singing video that follows the image\'s aspect ratio and the audio\'s length (1-180 s), 480p or 720p at 25 fps. Billed per second of output (= audio length, to 0.01 s): 6 cr/s at 480p, 12 at 720p — under OmniHuman 2.0 (14 cr/s, 720p) and Kling AI Avatar Pro (10 cr/s). Single-subject only. Every request is content-reviewed before generation; flagged requests fail uncharged.', bestFor: ['budget talking heads and presenters from one still', 'singing avatars', 'cartoon and 3D characters', 'clips up to 3 minutes'], weaknesses: ['single speaking subject only — no multi-person masks', '720p maximum'], costEfficiency: '6 cr/s @480p, 12 cr/s @720p (published); a 10 s 480p clip is 60 cr.', comparedTo: { 'omnihuman-2-0': 'OmniHuman 2.0 (14 cr/s, 720p, up to 300 s) for full-body semantic acting; LongCat is cheaper at 720p and much cheaper at 480p.', 'infinitalk/from-audio': 'Infinitalk (4 cr/s) is cheaper still; LongCat adds prompt control, 720p and 180 s audio.' }, lastResearched: '2026-12-14', sources: ['https://docs.kie.ai/market/longcat/avatar-1-6', 'https://kie.ai/longcat-avatar-1-6'] },
+    options: {
+      audio_url: { type: 'string', description: 'REQUIRED — speech or singing audio URL, 1-180 s, ≤ 50 MB. The video is as long as the audio and keeps it as the soundtrack' },
+      audio_duration: { type: 'number', description: 'Optional: the audio length in seconds, used only for the cost estimate (estimate_only / max_credits)' },
+      resolution: { type: 'string', enum: ['480p', '720p'], default: '720p', description: '6 / 12 cr per second of audio' },
+      seed: { type: 'number', min: 0, max: 2147483647 },
+    },
+    buildInput(prompt, _ar, imageUrls, opts) {
+      if (!opts.audio_url) throw new Error('longcat/avatar-1-6 needs model_options.audio_url (speech or singing, 1-180 s)');
+      if (!imageUrls?.[0]) throw new Error('longcat/avatar-1-6 needs one image of the speaking subject in image_urls');
+      const input = { image_url: imageUrls[0], audio_url: opts.audio_url, resolution: opts.resolution || '720p' };
+      if (prompt) input.prompt = prompt.slice(0, 2000);
+      if (opts.seed !== undefined) input.seed = opts.seed;
+      return input;
+    },
+  },
   'omnihuman-1-5': {
     name: 'OmniHuman 1.5 (ByteDance)',
     description: 'NEW — ByteDance audio-driven avatar: image + audio (≤60s) → full-body emotion-matched performance. Multi-person via masks from omnihuman-1-5/subject-detection. Premium at 27 cr/s.',

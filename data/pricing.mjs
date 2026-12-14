@@ -47,6 +47,7 @@ export const PRICING = {
   'google/nano-banana-edit': 4,
   'nano-banana-2': 8,                  // kie doubled it Oct 2026: 8 / 12 / 18 cr at 1K / 2K / 4K (live 1K charge 8.0, 2026-10-07; was 4)
   'nano-banana-2-1': 4,                // Nano Banana 2.1 (Oct 2026): 4 / 6 / 9 cr at 1K / 2K / 4K (live 1K 4.0, 2K 6.0)
+  'nano-banana-3': 4,                  // Nano Banana 3 (Dec 2026): 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K — published price, not live-verified 2026-12-14
   'nano-banana-2-lite': 4,             // empirical 2026-07-02: one 1K gen consumed exactly 4.00 credits (kie's site advertises 3 — the balance delta says otherwise)
   'nano-banana-pro': 24,
   'omnihuman-1-5/subject-detection': 0, // FREE — empirical 2026-07-02: creditsConsumed=0 on a live run
@@ -199,6 +200,7 @@ export const PRICING = {
   'pixverse-v6/reference-to-video': 8.1,
   // ── OmniHuman 1.5 — kie published: 27 cr/s (billed on output = audio length) ──
   'omnihuman-1-5': 27,
+  'longcat/avatar-1-6': 12,           // LongCat Avatar 1.6 (Dec 2026) — published: 6 / 12 cr/s at 480p / 720p (default), billed on output (= audio) length
   'omnihuman-2-0': 14,                 // Oct 2026 — published: 14 cr/s, billed on output (= audio) duration, 720p
   'kling-4/reference-to-video': 28.5,  // Kling 4.0 (Oct 2026) — 720p 28.5 / 1080p 42.5 cr/s; with video input 17 / 25.5 cr/s × (input + output)
   'kling-4/keyframe-to-video': 28.5,   // 720p 28.5 / 1080p 42.5 cr/s on output duration
@@ -275,6 +277,7 @@ export const PRICING = {
 export const PRICE_TIERS = {
   'nano-banana-2': { opt: 'resolution', prices: { '1K': 8, '2K': 12, '4K': 18 } },
   'nano-banana-2-1': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9 } },
+  'nano-banana-3': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9, '8K': 18 } },
   'flux-3/klein-text-to-image': { opt: 'resolution', prices: { '1K': 1.6, '2K': 2.5, '4K': 6.5 } },
   'flux-3/klein-edit-image': { opt: 'resolution', prices: { '1K': 1.6, '2K': 2.5, '4K': 6.5 } },
   'gpt-image-2-5/flare-text-to-image': { opt: 'resolution', prices: { '1K': 6, '2K': 10, '4K': 16 } },
@@ -311,6 +314,7 @@ export const PRICE_TIERS = {
   'ltx/2-5-fast-text-to-video': { opt: 'resolution', prices: { '720p': 10.8, '1080p': 15.6, '1440p': 22.8 } },
   'ltx/2-5-fast-image-to-video': { opt: 'resolution', prices: { '720p': 10.8, '1080p': 15.6, '1440p': 22.8 } },
   'ltx/2-5-fast-audio-to-video': { opt: 'resolution', prices: { '720p': 10.8, '1080p': 15.6, '1440p': 22.8 } },
+  'longcat/avatar-1-6': { opt: 'resolution', prices: { '480p': 6, '720p': 12 } },
   'ltx/2-5-pro-text-to-video': { opt: 'resolution', prices: { '720p': 14.4, '1080p': 20.4 } },
   'ltx/2-5-pro-image-to-video': { opt: 'resolution', prices: { '720p': 14.4, '1080p': 20.4 } },
   'kling-4-flash/reference-to-video': { opt: 'resolution', prices: { '720p': 17 }, videoInput: { opt: 'video_urls', prices: { '720p': 11.3 } } },
@@ -366,6 +370,7 @@ export const PRICING_ESTIMATED = new Set([
   'gemini-omni/video',
   'gemini-omni/flash-1-1',
   'nano-banana-2', 'nano-banana-2-1',  // resolution-tiered; table prices 1K
+  'nano-banana-3',  // published price, not live-verified 2026-12-14 (1K/2K/4K/8K = 4/6/9/18)
   'flux-3/klein-text-to-image', 'flux-3/klein-edit-image',  // resolution-tiered 1.6/2.5/6.5
   'gpt-image-2-5/flare-text-to-image', 'gpt-image-2-5/flare-image-to-image',  // resolution-tiered 6/10/16
   'gpt-image-2-5/sunburst-text-to-image', 'gpt-image-2-5/sunburst-image-to-image',

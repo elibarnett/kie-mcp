@@ -762,3 +762,34 @@ test('v5.12.0 — LTX 2.5 (#143) and Kling Image 4.0 (#144)', async () => {
   // KIE NSFW Moderation: flat 0.15 cr per check, guarded like the other paid tools
   assert.equal(est('moderate_content', { text: 'a prompt' }).credits, 0.15);
 });
+
+test('v5.13.0 — Nano Banana 3 (#156) and LongCat Avatar 1.6 (#159)', async () => {
+  const { MODEL_REGISTRY, VIDEO_MODEL_REGISTRY: V, PRICING, estimateCallCredits } = await import('../server.mjs');
+  const { PRICING_ESTIMATED } = await import('../data/pricing.mjs');
+  const nb3 = MODEL_REGISTRY['nano-banana-3'];
+  assert.equal(nb3.apiModel, 'nano-banana-3');
+  assert.deepEqual(nb3.buildInput('p', undefined, [], {}), { prompt: 'p', aspect_ratio: 'auto', resolution: '1K' }, 'kie defaults left to kie');
+  assert.deepEqual(nb3.buildInput('p', '1:8', Array(16).fill('u'), { resolution: '8K', background: 'transparent', output_format: 'png' }),
+    { prompt: 'p', aspect_ratio: '1:8', resolution: '8K', image_input: Array(14).fill('u'), background: 'transparent', output_format: 'png' });
+  assert.equal(nb3.buildInput('p', 'auto', Array(16).fill('u'), { mask_url: 'm' }).image_input.length, 13, 'mask: ≤ 13 images');
+  assert.throws(() => nb3.buildInput('p', 'auto', [], { mask_url: 'm' }), /image_urls/);
+  assert.throws(() => nb3.buildInput('p', '16:9', ['i'], { mask_url: 'm' }), /aspect_ratio/);
+  assert.throws(() => nb3.buildInput('p', 'auto', ['i'], { mask_url: 'm', background: 'opaque' }), /background/);
+  assert.throws(() => nb3.buildInput('p', 'auto', ['i'], { mask_url: 'm', video_url: 'v' }), /video_url/);
+  assert.equal(PRICING['nano-banana-3'], 4);
+  assert.ok(PRICING_ESTIMATED.has('nano-banana-3'), 'published price, not live-verified');
+  const img = (resolution) => estimateCallCredits('generate_image', { model: 'nano-banana-3', model_options: { resolution } }).credits;
+  assert.deepEqual(['1K', '2K', '4K', '8K'].map(img), [4, 6, 9, 18]);
+
+  const lc = V['longcat/avatar-1-6'];
+  assert.deepEqual(lc.buildInput('talk', undefined, ['img', 'x'], { audio_url: 'a.wav', resolution: '480p', seed: 7 }),
+    { image_url: 'img', audio_url: 'a.wav', resolution: '480p', prompt: 'talk', seed: 7 });
+  assert.equal(lc.buildInput('', undefined, ['img'], { audio_url: 'a' }).resolution, '720p');
+  assert.throws(() => lc.buildInput('p', undefined, ['img'], {}), /audio_url/);
+  assert.throws(() => lc.buildInput('p', undefined, [], { audio_url: 'a' }), /image/);
+  const est = (model_options) => estimateCallCredits('generate_video', { model: 'longcat/avatar-1-6', model_options });
+  assert.equal(est({ resolution: '480p', audio_duration: 4.5 }).credits, 27, 'live 2026-12-14: 27 cr for 4.5 s at 480p');
+  assert.equal(est({ audio_duration: 10 }).credits, 120, '720p default: 12 cr/s');
+  assert.equal(est({}).uncertain, true, 'unknown audio length → flagged');
+  assert.ok(!PRICING_ESTIMATED.has('longcat/avatar-1-6'), 'measured live');
+});
