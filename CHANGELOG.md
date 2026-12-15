@@ -2,6 +2,38 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.15.0] — 2026-12-15
+
+Closes #157 and #158, and covers the text-to-video and image-to-video part of #161 (Reference-to-Video stays open there). All were filed by the live check. Built to Eli's decisions of 2026-12-15: extend the existing tools, HappyWan defaults to 5 s with -1 allowed, and free checks only.
+
+Prices are kie's published rates, read from its marketing pages on 2026-12-14 and 2026-12-15. Every slug, option name and limit was confirmed against kie's docs and with deliberately invalid requests (kie answers 422 and charges nothing). **Nothing in this release was run live**, so every new cost is labelled an estimate.
+
+### Added
+
+- **PixVerse V7** (`pixverse-v7/text-to-video`, `pixverse-v7/image-to-video`, #161): any whole 3–60 s, 480p / 720p / 1080p / 2K at **7.2 / 14.2 / 28.4 / 53.4 cr per second**, native audio at no extra charge. The MCP defaults to 720p and 5 s (71 cr); kie's own defaults are 1080p and 10 s (284 cr). Reference-to-Video is not included.
+- **HappyWan** (`happywan/video`, `happywan/video-prime`, #158): one model for text-to-video, first / first+last frame, references (≤ 50 images, ≤ 10 videos, ≤ 10 audio clips), video edit and video extend; 2–45 s.
+  - Video: **10 / 20 / 40 cr per second** at 480P / 720P / 1080P. Reference video seconds are billed at the same rate.
+  - Video Prime: **13.6 / 28 / 56 cr per second** of output; reference video seconds at 8.16 / 16.8 / 33.6.
+  - The MCP defaults to 480P and 5 s. `duration: -1` lets the model pick the length; the estimate then assumes 15 s and is flagged uncertain.
+  - `image_urls` are the first frame (1 image) or first + last (2) by default, and reference images otherwise; `model_options.image_role` overrides. Invalid combinations are rejected before submitting.
+  - Pass `model_options.input_video_seconds` for an exact estimate with reference videos.
+- **Nano Banana 3 Layer Decomposition** as `seedream_layer_decompose` `tier: "nb3"` (#157): **4 / 6 / 9 / 18 cr per output layer** at `size` 1K / 2K / 4K / 8K, 3–6 layers including the background. New options `num_layers`, `layer_prompts` and `aspect_ratio` (nb3 only).
+- **Nano Banana 3 Segment** as the new tool `nano_banana_segment` (#157): cuts 1–6 named objects (or one marked with a red box) out of any image as transparent PNGs. **4 / 6 / 9 / 18 cr per output image** at 1K / 2K / 4K / 8K.
+
+### Changed
+
+- `estimateCallCredits` prices reference-video seconds at their own rate (`inputVideo` in PRICE_TIERS), used by HappyWan.
+
+### Live
+
+No paid calls (Eli's choice, 2026-12-15: free checks only).
+
+### Not live-verified
+
+- `pixverse-v7/*`, `happywan/*`, `nano-banana-3-layer-decomposition` and `nano-banana-3-segment`: published prices only (PRICING_ESTIMATED). No generation, output file or real charge has been observed for any of them.
+- HappyWan's reference-video billing, the `-1` auto length and the edit / extend modes are unmeasured.
+- The layer and segment tools bill per output image; the estimate assumes 4 layers when `num_layers` is not set.
+
 ## [5.14.0] — 2026-12-15
 
 Part of #157, filed by the weekly live check. Nano Banana 3 Segment and Layer Decomposition stay on hold under #157.

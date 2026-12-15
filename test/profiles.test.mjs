@@ -14,7 +14,7 @@ const TOOL_NAMES = new Set([
   'generate_image', 'generate_video', 'generate_music', 'generate_sfx', 'generate_tts', 'generate_gemini_tts',
   'generate_dialogue', 'generate_lyrics', 'extend_music', 'separate_vocals', 'create_music_video',
   'upload_file', 'download_result', 'check_task', 'list_tasks', 'list_models', 'check_credits',
-  'grok_segment_map', 'grok_image_edit', 'seedream_layer_decompose',
+  'grok_segment_map', 'grok_image_edit', 'seedream_layer_decompose', 'nano_banana_segment',
   'veo_extend', 'veo_upscale_1080p', 'veo_upscale_4k', 'runway_extend', 'profile_brief',
   'upscale_image', 'upscale_video', 'generate_speech', 'moderate_content',
 ]);

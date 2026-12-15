@@ -27,7 +27,7 @@ Just ask Claude things like:
 
 ### Image (60+)
 - **OpenAI**: GPT Image 2.6 Flare / Sunburst / Economy (NEW Nov 2026; Economy 5 cr flat, animated GIF), GPT Image 2.5 Flare / Sunburst (NEW — 1K-4K, transparent background), GPT Image 2, GPT-4o Image, GPT Image 1.5
-- **Google**: Nano Banana 3 (NEW Dec 2026 — 4 / 6 / 9 / 18 cr at 1K–8K, transparent background, mask inpainting, video reference), Nano Banana 2.1 (4 cr), Nano Banana 2 / 2 Lite / Pro / Edit / Original, Imagen 4 (Fast/Standard/Ultra)
+- **Google**: Nano Banana 3 (NEW Dec 2026 — 4 / 6 / 9 / 18 cr at 1K–8K, transparent background, mask inpainting, video reference; plus `nano_banana_segment` object cutouts and layer decomposition via `seedream_layer_decompose` tier `nb3`, both 4–18 cr per output image), Nano Banana 2.1 (4 cr), Nano Banana 2 / 2 Lite / Pro / Edit / Original, Imagen 4 (Fast/Standard/Ultra)
 - **Black Forest Labs**: FLUX 3 Klein T2I + Edit (NEW, 1.6 cr), Flux Kontext Pro/Max, Flux 2 Pro/Flex
 - **ByteDance**: Seedream 5.5 (NEW Nov 2026 — 3.6 cr @1K, 6.3 @2K, transparent background, T2I + I2I + layer decomposition), Seedream 3.0 / 4.0 / 4.5 / 5.0 Lite
 - **MiniMax H3 Image** (NEW Nov 2026): text-to-image + 16-reference editing, 1.8 cr at 1K/2K, 5.5 cr at 4K, exact custom sizes
@@ -53,6 +53,8 @@ Just ask Claude things like:
 - **MiniMax Hailuo**: H3 (NEW — 2K + native stereo audio, image+video+audio references, first→last-frame I2V), 2.3 Pro/Standard, 02 Pro/Standard
 - **xAI Grok Imagine**: Video 1.5 preview (NEW — I2V with native audio, cheapest audio video), T2V, I2V, Upscale, Extend
 - **Avatar / lip-sync**: LongCat Avatar 1.6 (NEW Dec 2026 — 6 / 12 cr/s at 480p / 720p, 1–180 s audio), OmniHuman 2.0 (NEW — 14 cr/s, up to 5-minute audio), OmniHuman 1.5 (NEW — audio-driven full-body avatar + free subject-detection + human-identification utilities), Volcengine Video Lip-Sync (NEW — re-dub existing footage), Kling AI Avatar, Infinitalk
+- **PixVerse V7** (NEW Dec 2026): T2V + I2V, any 3–60 s, 480p–2K, free native audio — 7.2 / 14.2 / 28.4 / 53.4 cr/s
+- **HappyWan** (NEW Dec 2026): Video + Video Prime — one model for T2V, first/last frame, image/video/audio references, edit and extend; 10 / 20 / 40 cr/s (Prime 13.6 / 28 / 56), reference video billed too
 - **PixVerse V6 / V6 Max** (V6 Max NEW: higher-quality T2V/I2V): T2V, I2V (viral templates), Transition (first→last morph), Fusion R2V (@ref_name), Extend — budget all-rounder with native audio
 - **Runway**: Aleph, Aleph Edit, Extend
 - **Kie Video Upscale** (NEW Nov 2026): `upscale_video` — any video ≤60 s to 1080P / 2K / 4K, 1.5 / 3 / 6 cr per second
@@ -170,7 +172,7 @@ get_timestamped_lyrics, audio_isolation, speech_to_text,
 profile_brief,
 list_models, check_task, list_tasks, check_credits, spend_report,
 download_result, list_raw_assets, upload_file,
-grok_segment_map, grok_image_edit, seedream_layer_decompose,
+grok_segment_map, grok_image_edit, seedream_layer_decompose, nano_banana_segment,
 veo_extend, veo_upscale_1080p, veo_upscale_4k, runway_extend,
 upscale_image, upscale_video, moderate_content
 ```

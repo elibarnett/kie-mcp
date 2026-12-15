@@ -307,6 +307,19 @@ function estimateCallCredits(name, args = {}) {
       const secs = Number(opts.audio_duration) || 15;
       return { credits: fmt(p * secs), basis: `${id}: ${p} cr/s × ${opts.audio_duration ? `${secs}s of audio` : 'the audio length (assumed 15s — pass model_options.audio_duration for a real estimate)'}`, uncertain: !opts.audio_duration };
     }
+    const inVid = PRICE_TIERS[id]?.inputVideo;
+    if (inVid) {
+      // Output seconds at the output rate + reference-video seconds at the input rate (HappyWan).
+      const res = opts[PRICE_TIERS[id].opt] ?? Object.keys(PRICE_TIERS[id].prices)[0];
+      const auto = Number(opts.duration) === -1 || (opts.duration === undefined && opts.reference_task_type === 'edit');
+      const dur = auto ? 15 : Number(opts.duration ?? def?.options?.duration?.default ?? 5) || 5;
+      const hasIn = opts[inVid.opt]?.length > 0;
+      const inSecs = hasIn ? Math.ceil(Number(opts.input_video_seconds) || dur) : 0;
+      const inRate = inVid.prices[res] ?? p;
+      const parts = [`${p} cr/s × ${dur}s${auto ? ' (duration -1: the model picks the length — 15s assumed)' : ''}`];
+      if (hasIn) parts.push(`${inRate} cr/s × ${inSecs}s of reference video${opts.input_video_seconds ? '' : ' (assumed ≈ output — pass model_options.input_video_seconds)'}`);
+      return { credits: fmt(p * dur + inRate * inSecs), basis: `${id} (${tier}): ${parts.join(' + ')}`, uncertain: true };
+    }
     if (videoInput) {
       const dur = Number(opts.duration ?? def?.options?.duration?.default ?? 5) || 5;
       return { credits: fmt(p * dur * 2), basis: `${id} (${tier}): ${p} cr/s × (output ${dur}s + input video, assumed ≈ output)`, uncertain: true };
@@ -314,6 +327,20 @@ function estimateCallCredits(name, args = {}) {
     if (id === 'bytedance/seedance-2-5-draft') return { credits: fmt(p * 5), basis: `${p} cr/s × the draft's duration (assumed 5s; billed on the real length)`, uncertain: true };
     const dur = Number(opts.duration ?? def?.options?.duration?.default ?? 5) || 5;
     return { credits: fmt(p * dur), basis: `${id}${tier ? ` (${tier})` : ''}: ${p} cr/s × ${dur}s`, uncertain: PRICING_ESTIMATED.has(id) };
+  }
+  if (name === 'seedream_layer_decompose' && args.tier === 'nb3') {
+    // Nano Banana 3: per output layer incl. the background; 3-6 layers ("auto" usually 3-6 — 4 assumed).
+    const res = ['2K', '4K', '8K'].includes(args.size) ? args.size : '1K';
+    const per = PRICE_TIERS['nano-banana-3-layer-decomposition'].prices[res];
+    const fixed = args.layer_prompts?.length || (Number.isInteger(args.num_layers) ? args.num_layers : null);
+    const layers = fixed || 4;
+    return { credits: fmt(per * layers), basis: `nano-banana-3-layer-decomposition (${res}): ${per} cr per output layer × ${fixed ? `${layers} layers` : '~4 layers (auto returns 3-6 — set num_layers to pin it)'} — the real layer count decides`, uncertain: true };
+  }
+  if (name === 'nano_banana_segment') {
+    const res = args.resolution || '1K';
+    const per = PRICE_TIERS['nano-banana-3-segment'].prices[res] ?? 4;
+    const n = Math.max(args.objects?.length || 0, 1);
+    return { credits: fmt(per * n), basis: `nano-banana-3-segment (${res}): ${per} cr per output image × ${n} object${n > 1 ? 's' : ''}`, uncertain: true };
   }
   if (name === 'seedream_layer_decompose' && args.tier === '5.5') {
     // Seedream 5.5: per output image by size tier ("auto" bills at the 2K rate) + 1.44 cr for the input image.
@@ -1337,7 +1364,7 @@ function renderProfileBrief(profile, request) {
   return lines.join('\n');
 }
 
-const SERVER_INFO = { name: 'kie-art', version: '5.14.0' };
+const SERVER_INFO = { name: 'kie-art', version: '5.15.0' };
 const SERVER_CAPS = { capabilities: { tools: {}, prompts: {} } };
 
 // Handler functions — extracted so they can be registered on multiple server instances (HTTP sessions)
@@ -1352,7 +1379,7 @@ const handleListToolsBase = async () => ({
   tools: [
     {
       name: 'generate_image',
-      description: `Generate an image using kie.ai. TIP: for architecture/game-art/advertising/product-UI jobs, call profile_brief first — it returns the vertical's intake questions, routing, and prompt formulas. (60+ models). Downloads to kie/assets/raw/. MODEL GUIDE: Architecture/blueprints→gpt4o or nano-banana-2 (reasoning, 8cr). Cheap fast all-rounder→nano-banana-2-1 (4cr, ~13s; NB2 doubled to 8cr). Newest Google→nano-banana-3 (NEW Dec 2026: 4/6/9/18cr @1K/2K/4K/8K, 14 refs, transparent BG, mask_url inpainting, video_url reference). Game art/3D→seedream/4.5 or 5-lite. Character sheets→ideogram/character. Text/logos→ideogram/v3 (best text). Photo editing→flux-kontext-pro. Newest OpenAI→gpt-image-2-6/flare-* (NEW Nov 2026, ~6cr @1K, 16 ratios incl. 3:1) / sunburst-* (premium) / economy-* (5cr flat @1K, can return animated GIF); previous gen gpt-image-2-5/flare-* (6cr @1K, fast default) or gpt-image-2-5/sunburst-* (premium polish); both 1K-4K + transparent background (NEW). Newest Seedream→seedream/5-5-text-to-image (NEW Nov 2026: 3.6cr @1K, 6.3 @2K, transparent BG) / seedream/5-5-image-to-image (+1.44cr per input). Native 2K-8K, @image_N refs, named @elements, coherent 2-10 image series→kling-4-0/image (NEW Nov 2026: 11.3/17/28.3cr @2k/4k/8k per image, +0.5 per ref). E-commerce product detail page or web page design as one long image→kling-4-0/long-image (NEW, 42.5-155cr). Cheap 2K/4K→minimax-h3/text-to-image (NEW Nov 2026: 1.8cr @1K-2K, 5.5 @4K, exact custom sizes) / minimax-h3/image-edit (16 refs). Split any image into layers→seedream_layer_decompose tool (from 3.24cr/layer; tier "5.5" NEW). Generate-then-refine by named region→grok-imagine-image-2-0/text-to-image (4cr, #2 Arena T2I+edit) then grok_segment_map (free) + grok_image_edit (4cr; also edits ANY uploaded image via image_urls mode). Anime→qwen (3cr cheapest); qwen2-1/* (4cr, NEW) adds transparent BG, mask inpainting, 10-ref compositing. Fast drafts→nano-banana-2-lite (4cr, ~4s, NEW). Upscale→upscale_image tool (NEW: 2x/4x/8x, 1.5-12cr, keeps text) or recraft/crisp-upscale (0.5cr). BG removal→recraft/remove-background. Cheapest→flux-3/klein-text-to-image (1.6cr @1K, 4K up to 6.5cr, NEW) or flux-3/klein-edit-image (1.6cr, 10 free refs); z-image,qwen (3cr). Best quality→nano-banana-pro (24cr), flux-kontext-max (100cr). Use list_models filter="use-case" to explore.`,
+      description: `Generate an image using kie.ai. TIP: for architecture/game-art/advertising/product-UI jobs, call profile_brief first — it returns the vertical's intake questions, routing, and prompt formulas. (60+ models). Downloads to kie/assets/raw/. MODEL GUIDE: Architecture/blueprints→gpt4o or nano-banana-2 (reasoning, 8cr). Cheap fast all-rounder→nano-banana-2-1 (4cr, ~13s; NB2 doubled to 8cr). Newest Google→nano-banana-3 (NEW Dec 2026: 4/6/9/18cr @1K/2K/4K/8K, 14 refs, transparent BG, mask_url inpainting, video_url reference). Game art/3D→seedream/4.5 or 5-lite. Character sheets→ideogram/character. Text/logos→ideogram/v3 (best text). Photo editing→flux-kontext-pro. Newest OpenAI→gpt-image-2-6/flare-* (NEW Nov 2026, ~6cr @1K, 16 ratios incl. 3:1) / sunburst-* (premium) / economy-* (5cr flat @1K, can return animated GIF); previous gen gpt-image-2-5/flare-* (6cr @1K, fast default) or gpt-image-2-5/sunburst-* (premium polish); both 1K-4K + transparent background (NEW). Newest Seedream→seedream/5-5-text-to-image (NEW Nov 2026: 3.6cr @1K, 6.3 @2K, transparent BG) / seedream/5-5-image-to-image (+1.44cr per input). Native 2K-8K, @image_N refs, named @elements, coherent 2-10 image series→kling-4-0/image (NEW Nov 2026: 11.3/17/28.3cr @2k/4k/8k per image, +0.5 per ref). E-commerce product detail page or web page design as one long image→kling-4-0/long-image (NEW, 42.5-155cr). Cheap 2K/4K→minimax-h3/text-to-image (NEW Nov 2026: 1.8cr @1K-2K, 5.5 @4K, exact custom sizes) / minimax-h3/image-edit (16 refs). Split any image into layers→seedream_layer_decompose tool (from 3.24cr/layer; tier "5.5", tier "nb3" NEW Dec 2026). Cut named objects out as transparent PNGs→nano_banana_segment tool (NEW Dec 2026, 4cr per object @1K). Generate-then-refine by named region→grok-imagine-image-2-0/text-to-image (4cr, #2 Arena T2I+edit) then grok_segment_map (free) + grok_image_edit (4cr; also edits ANY uploaded image via image_urls mode). Anime→qwen (3cr cheapest); qwen2-1/* (4cr, NEW) adds transparent BG, mask inpainting, 10-ref compositing. Fast drafts→nano-banana-2-lite (4cr, ~4s, NEW). Upscale→upscale_image tool (NEW: 2x/4x/8x, 1.5-12cr, keeps text) or recraft/crisp-upscale (0.5cr). BG removal→recraft/remove-background. Cheapest→flux-3/klein-text-to-image (1.6cr @1K, 4K up to 6.5cr, NEW) or flux-3/klein-edit-image (1.6cr, 10 free refs); z-image,qwen (3cr). Best quality→nano-banana-pro (24cr), flux-kontext-max (100cr). Use list_models filter="use-case" to explore.`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -1452,7 +1479,7 @@ const handleListToolsBase = async () => ({
     },
     {
       name: 'generate_video',
-      description: `Generate a video using kie.ai (85+ models). Downloads to kie/assets/raw/. MODEL GUIDE: Best cinematic→veo-3/text-to-video (50cr/s, audio). Fast+cheap→grok-imagine-video-1-5-preview (1.6-3cr/s, audio, NEW), wan/flash-image-to-video (6-8cr/s measured; alias of wan/2-6-flash). Budget cinematic→hailuo-standard (4cr/s). First→last-frame or anything-from-anything refs→gemini-omni/flash-1-1 (NEW, est. ~63cr per 4s clip). Budget multimodal refs→bytedance/seedance-2-mini (9.5cr/s @480p). 30s single takes→bytedance/seedance-2-5 (now up to 1080p; set model_options.draft=true for a 28cr/s 480p preview, then upgrade the approved take with bytedance/seedance-2-5-draft). Cheap or 4K image-to-video with audio→vidu-q4/image-to-video (7.2cr/s @540p … 62.4 @4K, NEW); 15-image refs→vidu-q4/reference-to-video. Budget all-rounder w/ audio+templates+extend→pixverse-v6 family (4-9.6cr/s, NEW; I2V is its strength; transition=first/last-frame morph). Higher-quality PixVerse without templates→pixverse-v6-max T2V/I2V (NEW, 8.8cr/s @720p). Multilingual lip-synced dialogue→happyhorse-1-1 T2V/I2V/R2V (NEW). 2K + stereo audio→minimax-h3 (8cr/s @768P, price halved Sept 2026). Per-shot scripted multi-shot→kling-3-omni (14cr/s @720p; transformation=restyle existing video). Long consistent-character clips (3-30s) with named @subjects, voices and reference videos→kling-4/reference-to-video (NEW, 28.5cr/s @720p); first→keyframes→last animation→kling-4/keyframe-to-video (NEW). Same at 720p for 40% less→kling-4-flash/reference-to-video (17cr/s, 3-20s, NEW Nov 2026); kling-4-flash/image-to-video from a first frame. Cheapest multimodal Google video→gemini-omni/flash-1-2 (NEW Nov 2026: 4/9/10/22cr/s @360p/720p/1080p/4K, any 3-15s, first→last frame, video edit; lengthen with gemini-omni/flash-1-2-extend). Cheaper long Seedance takes→bytedance/seedance-2-5-flash (NEW Nov 2026: 18.5cr/s @480p, 41 @720p, 4-30s, audio). Long takes WITH dialogue/SFX on a budget→ltx/2-5-fast-text-to-video (NEW Nov 2026: 6-20s, 10.8/15.6/22.8cr/s @720p/1080p/1440p, multi-shot; also -image-to-video) or ltx/2-5-pro-* (14.4/20.4cr/s, ≤10s). Music video / talking head from your own audio→ltx/2-5-fast-audio-to-video (NEW, same rates, billed on the audio length). Next-gen Wan draft→wan/3-0-video (8cr/s @480P, NEW). Fast Kling→kling/v3-turbo (18cr/s, audio, NEW). Image-to-video→veo-3/image-to-video (include a sound cue like "SFX: room tone" — Veo I2V intermittently fails its audio pass without one; images must be served with their real Content-Type, upload via upload_file), kling/image-to-video. Avatar/talking head→longcat/avatar-1-6 (NEW Dec 2026: 6/12cr/s @480p/720p, 1-180s audio, single subject) or omnihuman-2-0 (Oct 2026: 14cr/s, up to 5-min audio, half of 1.5's price), omnihuman-1-5 (multi-person masks, 1080p), kling/ai-avatar-pro, infinitalk/from-audio. Re-dub existing footage→volcengine/video-to-video-lip-sync (8cr/s, NEW). Motion control→kling/motion-control, wan/animate-move. Extend video→use veo_extend or runway_extend tools. NOTE: Sora 2 family removed (OpenAI API sunset Sept 2026). Use list_models filter="use-case" to explore.`,
+      description: `Generate a video using kie.ai (85+ models). Downloads to kie/assets/raw/. MODEL GUIDE: Best cinematic→veo-3/text-to-video (50cr/s, audio). Fast+cheap→grok-imagine-video-1-5-preview (1.6-3cr/s, audio, NEW), wan/flash-image-to-video (6-8cr/s measured; alias of wan/2-6-flash). Budget cinematic→hailuo-standard (4cr/s). First→last-frame or anything-from-anything refs→gemini-omni/flash-1-1 (NEW, est. ~63cr per 4s clip). Budget multimodal refs→bytedance/seedance-2-mini (9.5cr/s @480p). 30s single takes→bytedance/seedance-2-5 (now up to 1080p; set model_options.draft=true for a 28cr/s 480p preview, then upgrade the approved take with bytedance/seedance-2-5-draft). Cheap or 4K image-to-video with audio→vidu-q4/image-to-video (7.2cr/s @540p … 62.4 @4K, NEW); 15-image refs→vidu-q4/reference-to-video. Budget all-rounder w/ audio+templates+extend→pixverse-v6 family (4-9.6cr/s, NEW; I2V is its strength; transition=first/last-frame morph). Higher-quality PixVerse without templates→pixverse-v6-max T2V/I2V (8.8cr/s @720p). Long single clips up to 60s with free audio→pixverse-v7/text-to-video or pixverse-v7/image-to-video (NEW Dec 2026: 7.2/14.2/28.4/53.4cr/s @480p/720p/1080p/2K). One model for T2V, first/last frame, 50-image/video/audio references, video edit and extend→happywan/video (NEW Dec 2026: 10/20/40cr/s @480P/720P/1080P, reference video seconds billed too) or happywan/video-prime (13.6/28/56cr/s). Multilingual lip-synced dialogue→happyhorse-1-1 T2V/I2V/R2V (NEW). 2K + stereo audio→minimax-h3 (8cr/s @768P, price halved Sept 2026). Per-shot scripted multi-shot→kling-3-omni (14cr/s @720p; transformation=restyle existing video). Long consistent-character clips (3-30s) with named @subjects, voices and reference videos→kling-4/reference-to-video (NEW, 28.5cr/s @720p); first→keyframes→last animation→kling-4/keyframe-to-video (NEW). Same at 720p for 40% less→kling-4-flash/reference-to-video (17cr/s, 3-20s, NEW Nov 2026); kling-4-flash/image-to-video from a first frame. Cheapest multimodal Google video→gemini-omni/flash-1-2 (NEW Nov 2026: 4/9/10/22cr/s @360p/720p/1080p/4K, any 3-15s, first→last frame, video edit; lengthen with gemini-omni/flash-1-2-extend). Cheaper long Seedance takes→bytedance/seedance-2-5-flash (NEW Nov 2026: 18.5cr/s @480p, 41 @720p, 4-30s, audio). Long takes WITH dialogue/SFX on a budget→ltx/2-5-fast-text-to-video (NEW Nov 2026: 6-20s, 10.8/15.6/22.8cr/s @720p/1080p/1440p, multi-shot; also -image-to-video) or ltx/2-5-pro-* (14.4/20.4cr/s, ≤10s). Music video / talking head from your own audio→ltx/2-5-fast-audio-to-video (NEW, same rates, billed on the audio length). Next-gen Wan draft→wan/3-0-video (8cr/s @480P, NEW). Fast Kling→kling/v3-turbo (18cr/s, audio, NEW). Image-to-video→veo-3/image-to-video (include a sound cue like "SFX: room tone" — Veo I2V intermittently fails its audio pass without one; images must be served with their real Content-Type, upload via upload_file), kling/image-to-video. Avatar/talking head→longcat/avatar-1-6 (NEW Dec 2026: 6/12cr/s @480p/720p, 1-180s audio, single subject) or omnihuman-2-0 (Oct 2026: 14cr/s, up to 5-min audio, half of 1.5's price), omnihuman-1-5 (multi-person masks, 1080p), kling/ai-avatar-pro, infinitalk/from-audio. Re-dub existing footage→volcengine/video-to-video-lip-sync (8cr/s, NEW). Motion control→kling/motion-control, wan/animate-move. Extend video→use veo_extend or runway_extend tools. NOTE: Sora 2 family removed (OpenAI API sunset Sept 2026). Use list_models filter="use-case" to explore.`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -2090,16 +2117,19 @@ const handleListToolsBase = async () => ({
     },
     {
       name: 'seedream_layer_decompose',
-      description: 'Split ANY image into independent layers with Seedream (billed per OUTPUT layer incl. base). tier="pro" (default): Seedream 5.0 Pro, 7 cr @1K, 14 @2K, so a 3-layer split ≈ 21 cr. tier="flash": 3.24 cr/layer at any size, so ≈ 10 cr. tier="5.5" (NEW Nov 2026): Seedream 5.5, 3.6 cr/layer @1K/1.5K, 6.3 @2K or auto, + 1.44 cr for the input — with max_images to cap the layer count and optional text recognition. Works on any public image URL (upload local files with upload_file first). Describe which elements become layers in the prompt, optionally bounding them with <bbox>x1 y1 x2 y2</bbox> tags. Downloads every layer image to kie/assets/raw/.',
+      description: 'Split ANY image into independent layers with Seedream (billed per OUTPUT layer incl. base). tier="pro" (default): Seedream 5.0 Pro, 7 cr @1K, 14 @2K, so a 3-layer split ≈ 21 cr. tier="flash": 3.24 cr/layer at any size, so ≈ 10 cr. tier="5.5" (NEW Nov 2026): Seedream 5.5, 3.6 cr/layer @1K/1.5K, 6.3 @2K or auto, + 1.44 cr for the input — with max_images to cap the layer count and optional text recognition. tier="nb3" (NEW Dec 2026): Nano Banana 3 Layer Decomposition, 4 / 6 / 9 / 18 cr per layer at 1K / 2K / 4K / 8K, 3-6 layers incl. the background (pin with num_layers or describe each with layer_prompts). Works on any public image URL (upload local files with upload_file first). Describe which elements become layers in the prompt, optionally bounding them with <bbox>x1 y1 x2 y2</bbox> tags. Downloads every layer image to kie/assets/raw/.',
       inputSchema: {
         type: 'object',
         properties: {
           image_url: { type: 'string', description: 'Public URL of the source image (singular — one image per call)' },
           prompt: { type: 'string', description: 'Which elements to separate into layers, e.g. "Separate the title text <bbox>179 58 809 197</bbox> and the parrot <bbox>330 274 641 991</bbox> into independent layers"' },
-          tier: { type: 'string', enum: ['pro', 'flash', '5.5'], default: 'pro', description: 'pro = Seedream 5.0 Pro (7 cr/layer @1K, 14 @2K; prompt required). flash = Seedream 5.0 Flash (3.24 cr/layer at any size; prompt optional — but WITHOUT a prompt it splits out every element: a poster gave 12 layers = 38.9 cr. Name the elements you want to cap the layer count). 5.5 = Seedream 5.5 (NEW: 3.6 cr/layer @1K/1.5K, 6.3 @2K/auto, + 1.44 cr input image; prompt optional, ≤2000 chars; supports max_images and text_recognition).' },
-          size: { type: 'string', default: 'auto', description: 'auto, 1K, 1.5K or 2K. Pro: 7 cr/layer at 1K/1.5K, 14 at 2K. Flash: 3.24 at any size. 5.5: 3.6 at 1K/1.5K, 6.3 at 2K — and auto is billed at the 2K rate.' },
+          tier: { type: 'string', enum: ['pro', 'flash', '5.5', 'nb3'], default: 'pro', description: 'nb3 = Nano Banana 3 (NEW: 4 / 6 / 9 / 18 cr/layer at size 1K / 2K / 4K / 8K, auto = 1K; 3-6 layers incl. background; prompt optional ≤ 2000 chars; PNG/JPEG input; supports num_layers, layer_prompts, aspect_ratio; always PNG output). pro = Seedream 5.0 Pro (7 cr/layer @1K, 14 @2K; prompt required). flash = Seedream 5.0 Flash (3.24 cr/layer at any size; prompt optional — but WITHOUT a prompt it splits out every element: a poster gave 12 layers = 38.9 cr. Name the elements you want to cap the layer count). 5.5 = Seedream 5.5 (NEW: 3.6 cr/layer @1K/1.5K, 6.3 @2K/auto, + 1.44 cr input image; prompt optional, ≤2000 chars; supports max_images and text_recognition).' },
+          size: { type: 'string', default: 'auto', description: 'auto, 1K, 1.5K or 2K (tier "nb3": 1K, 2K, 4K or 8K; auto = 1K). Pro: 7 cr/layer at 1K/1.5K, 14 at 2K. Flash: 3.24 at any size. 5.5: 3.6 at 1K/1.5K, 6.3 at 2K — and auto is billed at the 2K rate.' },
           max_images: { type: 'number', minimum: 2, maximum: 100, description: 'tier "5.5" only: maximum output images INCLUDING the base (2-100, kie default 30). The cheapest way to cap the bill.' },
           text_recognition: { type: 'boolean', description: 'tier "5.5" only: recognize text in the layers (default false)' },
+          num_layers: { type: 'number', minimum: 3, maximum: 6, description: 'tier "nb3" only: total layers INCLUDING the background (3-6). Omit for auto. Billing follows the layers actually returned' },
+          layer_prompts: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 6, description: 'tier "nb3" only: one description per layer, 3-6 items — the first is the background, then one per element layer (each ≤ 500 chars)' },
+          aspect_ratio: { type: 'string', enum: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1', '1:8', '8:1'], description: 'tier "nb3" only: aspect ratio of each layer (default auto = follows the source)' },
           output_format: { type: 'string', enum: ['png', 'jpeg'], default: 'png', description: 'png recommended for transparency' },
           filename: { type: 'string', description: 'Base output filename; layers get -2, -3... suffixes' },
           download_dir: { type: 'string', description: 'Absolute directory to save into (created if missing). Defaults to the server\'s kie/assets/raw/.' },
@@ -2155,6 +2185,26 @@ const handleListToolsBase = async () => ({
           wait: { type: 'boolean', default: true, description: 'Set false to submit and return immediately with the task_id — then poll with check_task.' },
           max_wait_seconds: { type: 'number', minimum: 30, maximum: 3600, description: 'Override the blocking-mode polling budget in seconds. Ignored when wait=false.' },
         },
+      },
+    },
+    {
+      name: 'nano_banana_segment',
+      description: 'NEW (Dec 2026) — Nano Banana 3 Segment: cut objects out of ANY image as transparent PNGs. Name 1-6 objects (one PNG each, in order) and/or pass a marked copy of the image with the target in a red box or circle. Billed per OUTPUT image: 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K (2 objects at 1K = 8 cr). placement "original" keeps each object where it was on a transparent canvas (overlay-ready); "centered" crops tight and redraws a cleaner version. Input: public PNG/JPEG URL ≤ 50 MB (upload local files with upload_file first). Downloads every cutout to kie/assets/raw/.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          image_url: { type: 'string', description: 'Public URL of the source image (PNG or JPEG)' },
+          objects: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 6, description: 'Objects to cut out, one item per object (1-6 items, each ≤ 200 chars). Several of a kind in one image → describe them in one item ("the two pine trees on the left")' },
+          marked_image_url: { type: 'string', description: 'Optional: a copy of the image (same size) with the target marked by a red box or circle. Used alone it returns one cutout; with objects, the items describe the marked objects' },
+          placement: { type: 'string', enum: ['original', 'centered'], default: 'original' },
+          resolution: { type: 'string', enum: ['1K', '2K', '4K', '8K'], default: '1K', description: '4 / 6 / 9 / 18 cr per output image' },
+          prompt: { type: 'string', description: 'Optional extra instructions (≤ 500 chars), e.g. "exclude the reflection in the water"' },
+          filename: { type: 'string', description: 'Base output filename; further cutouts get -2, -3... suffixes' },
+          download_dir: { type: 'string', description: 'Absolute directory to save into (created if missing). Defaults to the server\'s kie/assets/raw/.' },
+          wait: { type: 'boolean', default: true, description: 'Set false to submit and return immediately with the task_id (async mode) — then poll with check_task and fetch with download_result.' },
+          max_wait_seconds: { type: 'number', minimum: 30, maximum: 3600, description: 'Override the blocking-mode polling budget in seconds. Ignored when wait=false.' },
+        },
+        required: ['image_url'],
       },
     },
     {
@@ -3526,16 +3576,28 @@ const handleCallToolInner = async (request) => {
       }
 
       case 'seedream_layer_decompose': {
-        const { image_url, prompt = '', tier = 'pro', size = 'auto', output_format = 'png', filename, max_images, text_recognition } = args;
-        const layerModel = { flash: 'seedream/5-flash-layer-decomposition', '5.5': 'seedream/5-5-layer-decomposition' }[tier] || 'seedream/5-pro-layer-decomposition';
+        const { image_url, prompt = '', tier = 'pro', size = 'auto', filename, max_images, text_recognition, num_layers, layer_prompts } = args;
+        const nb3 = tier === 'nb3';
+        const output_format = nb3 ? 'png' : (args.output_format || 'png');
+        const layerModel = { flash: 'seedream/5-flash-layer-decomposition', '5.5': 'seedream/5-5-layer-decomposition', nb3: 'nano-banana-3-layer-decomposition' }[tier] || 'seedream/5-pro-layer-decomposition';
+        if (!nb3 && (num_layers !== undefined || layer_prompts !== undefined || args.aspect_ratio !== undefined)) return { content: [{ type: 'text', text: 'num_layers, layer_prompts and aspect_ratio are Nano Banana 3 options — set tier: "nb3".' }], isError: true };
+        if (nb3) {
+          if (!['auto', '1K', '2K', '4K', '8K'].includes(size)) return { content: [{ type: 'text', text: 'tier "nb3" takes size 1K, 2K, 4K or 8K (auto = 1K).' }], isError: true };
+          if (num_layers !== undefined && (!Number.isInteger(num_layers) || num_layers < 3 || num_layers > 6)) return { content: [{ type: 'text', text: 'num_layers must be an integer from 3 to 6 (it includes the background layer); omit it for auto.' }], isError: true };
+          if (layer_prompts !== undefined && (!Array.isArray(layer_prompts) || layer_prompts.length < 3 || layer_prompts.length > 6 || layer_prompts.some((t) => typeof t !== 'string' || !t.trim() || t.length > 500))) return { content: [{ type: 'text', text: 'layer_prompts needs 3 to 6 non-empty descriptions of ≤ 500 chars (the first is the background layer).' }], isError: true };
+          if (layer_prompts && num_layers !== undefined && num_layers !== layer_prompts.length) return { content: [{ type: 'text', text: 'num_layers must equal the number of layer_prompts (or be omitted).' }], isError: true };
+          if (prompt.length > 2000) return { content: [{ type: 'text', text: 'tier "nb3" prompts are limited to 2,000 characters.' }], isError: true };
+        }
         if (tier === 'pro' && !prompt) return { content: [{ type: 'text', text: 'tier "pro" needs a prompt describing which elements to separate (tiers "flash" and "5.5" can run without one).' }], isError: true };
         if (tier !== '5.5' && (max_images !== undefined || text_recognition !== undefined)) return { content: [{ type: 'text', text: 'max_images and text_recognition are Seedream 5.5 options — set tier: "5.5".' }], isError: true };
         if (max_images !== undefined && (!Number.isInteger(max_images) || max_images < 2 || max_images > 100)) return { content: [{ type: 'text', text: 'max_images must be an integer from 2 to 100 (it includes the base image).' }], isError: true };
         const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         const ext = output_format === 'jpeg' ? 'jpg' : 'png';
-        const outFilename = sanitizeFilename(filename) || `seedream-layers-${ts}.${ext}`;
+        const outFilename = sanitizeFilename(filename) || `${nb3 ? 'nb3' : 'seedream'}-layers-${ts}.${ext}`;
 
-        const layerInput = { image_url, size, output_format };
+        const layerInput = nb3
+          ? { image_url, resolution: size === 'auto' ? '1K' : size, ...(args.aspect_ratio ? { aspect_ratio: args.aspect_ratio } : {}), ...(num_layers !== undefined ? { num_layers } : {}), ...(layer_prompts ? { layer_prompts } : {}) }
+          : { image_url, size, output_format };
         if (prompt) layerInput.prompt = prompt;
         if (max_images !== undefined) layerInput.max_images = max_images;
         if (text_recognition !== undefined) layerInput.text_recognition = text_recognition;
@@ -3570,6 +3632,39 @@ const handleCallToolInner = async (request) => {
             ].join('\n'),
           }],
         };
+      }
+
+      // Nano Banana 3 Segment (Dec 2026, #157) — one transparent PNG per object in resultJson.resultUrls.
+      case 'nano_banana_segment': {
+        const { image_url, objects, marked_image_url, placement, resolution = '1K', prompt, filename } = args;
+        if (!image_url) return { content: [{ type: 'text', text: 'nano_banana_segment needs image_url (a public PNG/JPEG URL — upload local files with upload_file first).' }], isError: true };
+        if (!objects?.length && !marked_image_url) return { content: [{ type: 'text', text: 'nano_banana_segment needs objects (1-6 descriptions), marked_image_url, or both.' }], isError: true };
+        if (objects !== undefined && (!Array.isArray(objects) || objects.length > 6 || objects.some((t) => typeof t !== 'string' || !t.trim() || t.length > 200))) return { content: [{ type: 'text', text: 'objects takes 1 to 6 non-empty descriptions of ≤ 200 chars each.' }], isError: true };
+        if (prompt && prompt.length > 500) return { content: [{ type: 'text', text: 'prompt is limited to 500 characters.' }], isError: true };
+        const segModel = 'nano-banana-3-segment';
+        const segInput = { image_url, resolution };
+        if (objects?.length) segInput.objects = objects;
+        if (marked_image_url) segInput.marked_image_url = marked_image_url;
+        if (placement) segInput.placement = placement;
+        if (prompt) segInput.prompt = prompt;
+        const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        const outFilename = sanitizeFilename(filename) || `nb3-segment-${ts}.png`;
+        const result = await kieRequest('POST', '/api/v1/jobs/createTask', { model: segModel, input: segInput });
+        const taskId = result.data?.taskId || result.taskId;
+        if (!taskId) return { content: [{ type: 'text', text: `Failed to start the segment task — no taskId.\n${JSON.stringify(result, null, 2)}` }] };
+        const segEntry = { taskId, model: segModel, prompt: (objects?.join(', ') || 'marked object').slice(0, 80), filename: outFilename, status: 'polling', createdAt: new Date().toISOString() };
+        trackTask(segEntry);
+        if (args.wait === false) return submitOnly(taskId, segModel, outFilename);
+        const pollResult = await pollTask(taskId, pollBudgetMs('image', args));
+        const resultUrls = extractResultUrls(pollResult);
+        if (resultUrls.length === 0) return { content: [{ type: 'text', text: `Segment task ${taskId} done but no result URLs.\n${JSON.stringify(pollResult, null, 2)}` }] };
+        const files = [];
+        for (let i = 0; i < resultUrls.length; i++) {
+          const path = join(resolveOutputDir(args), i === 0 ? outFilename : outFilename.replace(/(\.[a-z0-9]+)?$/i, (e) => `-${i + 1}${e || ''}`));
+          files.push(await downloadToFile(resultUrls[i], path));
+        }
+        segEntry.status = 'downloaded'; appendTaskLog(segEntry);
+        return { content: [{ type: 'text', text: [`✅ Cut out ${resultUrls.length} object${resultUrls.length > 1 ? 's' : ''}!`, `Task ID: ${taskId}`, `Cost: ${formatCost(segModel, pollResult)} (billed per output image)`, ...files.map((f, i) => `  → ${objects?.[i] ? `${objects[i]}: ` : ''}${f}`), `Result URL(s) (temporary ~24h): `, ...resultUrls.map((u) => `  → ${u}`)].join('\n') }] };
       }
 
       // KIE NSFW Moderation (Nov 2026) — verdict JSON in resultJson.resultObject, no file.

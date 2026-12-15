@@ -47,6 +47,8 @@ export const PRICING = {
   'google/nano-banana-edit': 4,
   'nano-banana-2': 8,                  // kie doubled it Oct 2026: 8 / 12 / 18 cr at 1K / 2K / 4K (live 1K charge 8.0, 2026-10-07; was 4)
   'nano-banana-2-1': 4,                // Nano Banana 2.1 (Oct 2026): 4 / 6 / 9 cr at 1K / 2K / 4K (live 1K 4.0, 2K 6.0)
+  'nano-banana-3-layer-decomposition': 4, // seedream_layer_decompose tier "nb3" — per OUTPUT layer incl. background: 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K — published, not live-verified 2026-12-15
+  'nano-banana-3-segment': 4,          // nano_banana_segment — per OUTPUT image (one per object): 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K — published, not live-verified 2026-12-15
   'nano-banana-3-upscale': 6,          // Nano Banana 3 Upscale (Dec 2026, upscale_image model=nano-banana-3): 6 / 9 / 18 cr at 2K / 4K / 8K — published price, not live-verified 2026-12-15
   'nano-banana-3': 4,                  // Nano Banana 3 (Dec 2026): 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K — published price, not live-verified 2026-12-14
   'nano-banana-2-lite': 4,             // empirical 2026-07-02: one 1K gen consumed exactly 4.00 credits (kie's site advertises 3 — the balance delta says otherwise)
@@ -213,6 +215,10 @@ export const PRICING = {
   'ltx/2-5-fast-audio-to-video': 15.6,
   'ltx/2-5-pro-text-to-video': 20.4,
   'ltx/2-5-pro-image-to-video': 20.4,
+  'pixverse-v7/text-to-video': 14.2,     // PixVerse V7 (Dec 2026, #161) — 480p 7.2 / 720p 14.2 (MCP default) / 1080p 28.4 / 2K 53.4 cr/s; audio free — published, not live-verified 2026-12-15
+  'pixverse-v7/image-to-video': 14.2,
+  'happywan/video': 10,                  // HappyWan (Dec 2026, #158) — 480P 10 (MCP default) / 720P 20 / 1080P 40 cr/s; input reference video billed at the same rate — published, not live-verified 2026-12-15
+  'happywan/video-prime': 13.6,          // 480P 13.6 / 720P 28 / 1080P 56 cr/s output; input reference video 8.16 / 16.8 / 33.6 cr/s
   'pixverse-v6-max/text-to-video': 8.8,   // PixVerse V6 Max (Oct 2026) — 720p no-audio default; see PRICE_TIERS
   'pixverse-v6-max/image-to-video': 8.8,
   // ── Volcengine lip-sync — kie published: 8 cr/s of generated video (follows audio duration) ──
@@ -280,6 +286,13 @@ export const PRICE_TIERS = {
   'nano-banana-2-1': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9 } },
   'nano-banana-3': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9, '8K': 18 } },
   'nano-banana-3-upscale': { opt: 'resolution', prices: { '2K': 6, '4K': 9, '8K': 18 } },
+  'nano-banana-3-layer-decomposition': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9, '8K': 18 } },
+  'nano-banana-3-segment': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9, '8K': 18 } },
+  'pixverse-v7/text-to-video': { opt: 'quality', prices: { '480p': 7.2, '720p': 14.2, '1080p': 28.4, '2k': 53.4 } },
+  'pixverse-v7/image-to-video': { opt: 'quality', prices: { '480p': 7.2, '720p': 14.2, '1080p': 28.4, '2k': 53.4 } },
+  // inputVideo: reference-video seconds are billed on top of the output, at their own per-second rate.
+  'happywan/video': { opt: 'resolution', prices: { '480P': 10, '720P': 20, '1080P': 40 }, inputVideo: { opt: 'reference_video_urls', prices: { '480P': 10, '720P': 20, '1080P': 40 } } },
+  'happywan/video-prime': { opt: 'resolution', prices: { '480P': 13.6, '720P': 28, '1080P': 56 }, inputVideo: { opt: 'reference_video_urls', prices: { '480P': 8.16, '720P': 16.8, '1080P': 33.6 } } },
   'flux-3/klein-text-to-image': { opt: 'resolution', prices: { '1K': 1.6, '2K': 2.5, '4K': 6.5 } },
   'flux-3/klein-edit-image': { opt: 'resolution', prices: { '1K': 1.6, '2K': 2.5, '4K': 6.5 } },
   'gpt-image-2-5/flare-text-to-image': { opt: 'resolution', prices: { '1K': 6, '2K': 10, '4K': 16 } },
@@ -372,6 +385,9 @@ export const PRICING_ESTIMATED = new Set([
   'gemini-omni/video',
   'gemini-omni/flash-1-1',
   'nano-banana-2', 'nano-banana-2-1',  // resolution-tiered; table prices 1K
+  'nano-banana-3-layer-decomposition', 'nano-banana-3-segment',  // per-output-image billing, published not live-verified 2026-12-15
+  'pixverse-v7/text-to-video', 'pixverse-v7/image-to-video',  // published, not live-verified 2026-12-15
+  'happywan/video', 'happywan/video-prime',  // output + input-video billing, published not live-verified 2026-12-15
   'nano-banana-3', 'nano-banana-3-upscale',  // published price, not live-verified 2026-12-14 (1K/2K/4K/8K = 4/6/9/18)
   'flux-3/klein-text-to-image', 'flux-3/klein-edit-image',  // resolution-tiered 1.6/2.5/6.5
   'gpt-image-2-5/flare-text-to-image', 'gpt-image-2-5/flare-image-to-image',  // resolution-tiered 6/10/16

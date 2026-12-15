@@ -63,6 +63,54 @@ function ltxInput(label, prompt, aspectRatio, imageUrls, opts, { pro = false, ki
     return input;
 }
 
+// HappyWan (Dec 2026) — shared by happywan/video and happywan/video-prime.
+function HAPPYWAN_OPTIONS(priceNote) {
+  return {
+    duration: { type: 'number', min: -1, max: 45, default: 5, description: 'Output seconds: a whole number 2-45, or -1 = the model picks the length (billed on the real length; the estimate assumes 15 s). edit mode only supports -1' },
+    resolution: { type: 'string', enum: ['480P', '720P', '1080P'], default: '480P', description: `${priceNote} (uppercase P; kie's own default is 1080P)` },
+    image_role: { type: 'string', enum: ['frames', 'reference'], description: 'How image_urls are used. frames = first frame (1 image) or first + last (2). reference = reference images (≤ 50, Image1…). Default: frames for 1-2 images with no reference video/audio, else reference' },
+    first_frame_url: { type: 'string', description: 'Explicit first-frame image (alternative to image_urls). Not with references' },
+    last_frame_url: { type: 'string', description: 'Explicit last-frame image; may be used alone. Not with references' },
+    reference_video_urls: { type: 'array', description: '≤ 10 reference videos (MP4/MOV, 2-45 s each, ≤ 45 s in total; input + output ≤ 90 s). Their seconds are BILLED. Required for edit / extend' },
+    reference_audio_urls: { type: 'array', description: '≤ 10 reference audio clips (MP3/WAV, 2-45 s each, ≤ 45 s in total)' },
+    reference_task_type: { type: 'string', enum: ['auto', 'reference', 'edit', 'extend'], default: 'auto', description: 'edit / extend need reference_video_urls and force aspect_ratio adaptive; edit also forces duration -1' },
+    input_video_seconds: { type: 'number', description: 'Optional: total length of the reference videos in seconds, used only for the cost estimate (estimate_only / max_credits)' },
+    audio: { type: 'boolean', default: true, description: 'Native sound (kie default on)' },
+    output_format: { type: 'string', enum: ['mp4', 'mov'], default: 'mp4' },
+    return_last_frame: { type: 'boolean', default: false, description: 'Also return the last frame as a JPEG (lastFrameUrl in the task result)' },
+  };
+}
+function happywanInput(prompt, aspectRatio, imageUrls, opts) {
+  const vids = opts.reference_video_urls || [];
+  const auds = opts.reference_audio_urls || [];
+  const imgs = imageUrls || [];
+  const type = opts.reference_task_type || 'auto';
+  const editLike = type === 'edit' || type === 'extend';
+  const role = opts.image_role || (imgs.length > 2 || vids.length || auds.length || type !== 'auto' ? 'reference' : 'frames');
+  const first = opts.first_frame_url || (role === 'frames' ? imgs[0] : undefined);
+  const last = opts.last_frame_url || (role === 'frames' ? imgs[1] : undefined);
+  const refImgs = role === 'reference' ? imgs : [];
+  if (role === 'frames' && imgs.length > 2) throw new Error('happywan: image_role "frames" takes 1 image (first frame) or 2 (first + last); use image_role "reference" for more');
+  if ((first || last) && (refImgs.length || vids.length || auds.length)) throw new Error('happywan: first/last frame images cannot be combined with reference images, videos or audio');
+  if (editLike && !vids.length) throw new Error(`happywan: reference_task_type "${type}" needs model_options.reference_video_urls`);
+  if (refImgs.length > 50) throw new Error('happywan: at most 50 reference images');
+  if (vids.length > 10 || auds.length > 10) throw new Error('happywan: at most 10 reference videos and 10 reference audio clips');
+  if (!prompt && !first && !last && !refImgs.length && !vids.length && !auds.length) throw new Error('happywan: give a prompt or at least one image, video or audio input');
+  let duration = opts.duration ?? (type === 'edit' ? -1 : 5);
+  if (type === 'edit' && duration !== -1) throw new Error('happywan: reference_task_type "edit" only supports duration -1');
+  if (duration !== -1 && (!Number.isInteger(duration) || duration < 2)) throw new Error('happywan: duration must be -1 or a whole number from 2 to 45');
+  const input = { resolution: opts.resolution || '480P', aspect_ratio: editLike ? 'adaptive' : (aspectRatio || 'adaptive'), duration };
+  if (prompt) input.prompt = prompt;
+  if (first) input.first_frame_url = first;
+  if (last) input.last_frame_url = last;
+  if (refImgs.length) input.reference_image_urls = refImgs;
+  if (vids.length) input.reference_video_urls = vids;
+  if (auds.length) input.reference_audio_urls = auds;
+  if (type !== 'auto') input.reference_task_type = type;
+  for (const k of ['audio', 'output_format', 'return_last_frame']) if (opts[k] !== undefined) input[k] = opts[k];
+  return input;
+}
+
 export const VIDEO_MODEL_REGISTRY = {
   // ── Dedicated endpoint models ──
   'veo-3/text-to-video': {
@@ -721,6 +769,30 @@ export const VIDEO_MODEL_REGISTRY = {
 
   // ── Wan 2.7 (newest video) ──
   // ── Wan 3.0 — unified prompt-or-media video (standard + Prime tiers) ──
+  // ── HappyWan (Dec 2026, #158) — one endpoint: T2V, first/last frame, multi-reference, edit, extend. ──
+  // Billed per second of output + per second of input reference video. Eli 2026-12-15: default 5 s, allow -1.
+  'happywan/video': {
+    name: 'HappyWan Video',
+    description: 'NEW (Dec 2026) — HappyWan unified video model: text-to-video, first / first+last frame, multi-reference (≤ 50 images, ≤ 10 videos, ≤ 10 audio clips; call them Image1 / Video1 / Audio1 in the prompt), video edit and video extend. 2-45 s, native audio. 10 / 20 / 40 cr per second at 480P / 720P / 1080P; reference VIDEO seconds are billed too, at the same rate. MCP defaults: 480P, 5 s (50 cr); duration -1 lets the model pick the length (cost unknown upfront).',
+    capabilities: ['cinematic', 'audio', 'multi-reference', 'video-edit', 'extend', 'first-last-frame', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'happywan/video',
+    maxPromptChars: 20000,
+    aspectRatios: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+    options: HAPPYWAN_OPTIONS('10 / 20 / 40 cr per second; reference video seconds billed at the same rate'),
+    buildInput(prompt, aspectRatio, imageUrls, opts) { return happywanInput(prompt, aspectRatio, imageUrls, opts); },
+  },
+  'happywan/video-prime': {
+    name: 'HappyWan Video Prime',
+    description: 'NEW (Dec 2026) — premium tier of HappyWan, same unified surface (T2V, first/last frame, multi-reference, edit, extend; 2-45 s, native audio). 13.6 / 28 / 56 cr per second of output at 480P / 720P / 1080P; reference VIDEO seconds are billed at 8.16 / 16.8 / 33.6. MCP defaults: 480P, 5 s (68 cr); duration -1 lets the model pick the length.',
+    capabilities: ['cinematic', 'audio', 'multi-reference', 'video-edit', 'extend', 'first-last-frame', 'premium', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'happywan/video-prime',
+    maxPromptChars: 20000,
+    aspectRatios: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+    options: HAPPYWAN_OPTIONS('13.6 / 28 / 56 cr per second; reference video seconds billed at 8.16 / 16.8 / 33.6'),
+    buildInput(prompt, aspectRatio, imageUrls, opts) { return happywanInput(prompt, aspectRatio, imageUrls, opts); },
+  },
   'wan/3-0-video': {
     name: 'Wan 3.0',
     description: 'NEW (Aug 2026) — Alibaba\'s next-gen unified video model ("prompt or media" input), optional audio, up to 1080P. 8 cr/s @480P / 16 @720P / 32 @1080P. NOTE kie bills (input video duration + output duration) × rate.',
@@ -1736,6 +1808,47 @@ export const VIDEO_MODEL_REGISTRY = {
 
   // ── PixVerse V6 (NEW March 2026 — AISphere's budget all-rounder; added July 2026) ──
   // ── PixVerse V6 Max (Oct 2026) — the higher-quality V6 tier; no templates / multi-clip ──
+  // ── PixVerse V7 (Dec 2026, #161) — 3-60 s, 480p-2K, audio free. kie defaults are 1080p / 10 s; the MCP defaults to 720p / 5 s. ──
+  'pixverse-v7/text-to-video': {
+    name: 'PixVerse V7 T2V',
+    description: 'NEW (Dec 2026) — PixVerse V7 text-to-video: any whole 3-60 s in one clip, 480p-2K, native audio at no extra charge, 8 aspect ratios. Per second: 480p 7.2, 720p 14.2, 1080p 28.4, 2K 53.4. MCP defaults: 720p, 5 s (71 cr); kie\'s own defaults are 1080p / 10 s (284 cr).',
+    capabilities: ['animation', 'audio', 'cinematic', 'long-form', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'pixverse-v7/text-to-video',
+    maxPromptChars: 20000,
+    aspectRatios: ['16:9', '4:3', '3:2', '21:9', '1:1', '9:16', '3:4', '2:3'],
+    options: {
+      duration: { type: 'number', min: 3, max: 60, default: 5, description: 'Whole seconds, 3-60' },
+      quality: { type: 'string', enum: ['480p', '720p', '1080p', '2k'], default: '720p', description: '7.2 / 14.2 / 28.4 / 53.4 cr per second' },
+      generate_audio_switch: { type: 'boolean', default: true, description: 'Native audio (free; kie default on)' },
+    },
+    buildInput(prompt, aspectRatio, _imgs, opts) {
+      const input = { prompt, aspect_ratio: aspectRatio || '16:9', quality: opts.quality || '720p', duration: opts.duration || 5 };
+      if (opts.generate_audio_switch !== undefined) input.generate_audio_switch = opts.generate_audio_switch;
+      return input;
+    },
+  },
+  'pixverse-v7/image-to-video': {
+    name: 'PixVerse V7 I2V',
+    description: 'NEW (Dec 2026) — PixVerse V7 image-to-video: animates ONE image (JPG/PNG/WEBP ≤ 20 MB), any whole 3-60 s, 480p-2K, native audio free; the output follows the image\'s aspect ratio. Same per-second prices as V7 T2V (7.2 / 14.2 / 28.4 / 53.4). Prompt optional. MCP defaults: 720p, 5 s.',
+    capabilities: ['animation', 'image-to-video', 'audio', 'long-form', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'pixverse-v7/image-to-video',
+    maxPromptChars: 20000,
+    requiresImage: true,
+    aspectRatios: [],
+    options: {
+      duration: { type: 'number', min: 3, max: 60, default: 5, description: 'Whole seconds, 3-60' },
+      quality: { type: 'string', enum: ['480p', '720p', '1080p', '2k'], default: '720p', description: '7.2 / 14.2 / 28.4 / 53.4 cr per second' },
+      generate_audio_switch: { type: 'boolean', default: true, description: 'Native audio (free; kie default on)' },
+    },
+    buildInput(prompt, _ar, imageUrls, opts) {
+      const input = { image_urls: imageUrls.slice(0, 1), quality: opts.quality || '720p', duration: opts.duration || 5 };
+      if (prompt) input.prompt = prompt;
+      if (opts.generate_audio_switch !== undefined) input.generate_audio_switch = opts.generate_audio_switch;
+      return input;
+    },
+  },
   'pixverse-v6-max/text-to-video': {
     name: 'PixVerse V6 Max T2V',
     description: 'NEW (Oct 2026) — PixVerse V6 Max text-to-video: the premium V6 tier, 1-15s, 360p-1080p, optional native audio, 8 aspect ratios. Per second (no audio | audio): 360p 4.8|7.2, 540p 7.2|8.8, 720p 8.8|12, 1080p 17.6|22.4 — ~20% above V6. No multi-clip / template modes.',
