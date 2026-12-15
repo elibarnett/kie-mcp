@@ -321,6 +321,10 @@ function estimateCallCredits(name, args = {}) {
     const layers = Math.min(args.prompt ? 3 : 12, args.max_images || 100);
     return { credits: fmt(per * layers + 1.44), basis: `${per} cr per output layer × ~${layers} layers (${args.prompt ? 'typical for a named split' : 'a prompt-less split can return many — cap it with max_images'}) + 1.44 cr input image — the real layer count decides`, uncertain: true };
   }
+  if (name === 'upscale_image' && args.model === 'nano-banana-3') {
+    const { price, tier } = tierPrice('nano-banana-3-upscale', { resolution: args.resolution || '2K' });
+    return { credits: price, basis: `nano-banana-3-upscale (${tier}): ${price} cr per upscaled image`, uncertain: PRICING_ESTIMATED.has('nano-banana-3-upscale') };
+  }
   if (name === 'upscale_image') {
     const f = String(args.upscale_factor ?? '2');
     const p = { 1: 1.5, 2: 1.5, 4: 4, 8: 12 }[f] ?? 1.5;
@@ -1333,7 +1337,7 @@ function renderProfileBrief(profile, request) {
   return lines.join('\n');
 }
 
-const SERVER_INFO = { name: 'kie-art', version: '5.13.0' };
+const SERVER_INFO = { name: 'kie-art', version: '5.14.0' };
 const SERVER_CAPS = { capabilities: { tools: {}, prompts: {} } };
 
 // Handler functions — extracted so they can be registered on multiple server instances (HTTP sessions)
@@ -2105,12 +2109,15 @@ const handleListToolsBase = async () => ({
     },
     {
       name: 'upscale_image',
-      description: 'NEW (Nov 2026) — Kie Image Upscale: enlarge ANY image 2x / 4x / 8x (or 1x = same-size enhance: denoise + sharpen) keeping the aspect ratio. Detail is restored generatively; text regions get a fidelity pass so lettering is not rewritten. Billed by OUTPUT pixels: 1.5 cr up to 4.19 MP (~2048²), 4 cr up to 16.78 MP (~4096²), 12 cr up to 67.11 MP (~8192²). Input: public URL, JPG/PNG/WEBP/GIF (first frame), ≤20 MB. Output must stay ≤67 MP and ≤16,384 px per side — kie rejects larger requests at submit with a 422 (no charge), so lower upscale_factor. Upload local files with upload_file first.',
+      description: 'NEW (Nov 2026) — Kie Image Upscale: enlarge ANY image 2x / 4x / 8x (or 1x = same-size enhance: denoise + sharpen) keeping the aspect ratio. Detail is restored generatively; text regions get a fidelity pass so lettering is not rewritten. Billed by OUTPUT pixels: 1.5 cr up to 4.19 MP (~2048²), 4 cr up to 16.78 MP (~4096²), 12 cr up to 67.11 MP (~8192²). Input: public URL, JPG/PNG/WEBP/GIF (first frame), ≤20 MB. Output must stay ≤67 MP and ≤16,384 px per side — kie rejects larger requests at submit with a 422 (no charge), so lower upscale_factor. Upload local files with upload_file first. NEW (Dec 2026): model="nano-banana-3" upscales to a fixed target resolution instead — 2K / 4K / 8K for 6 / 9 / 18 cr per image (PNG/JPEG input ≤ 50 MB, ≤ 8192×8192 total pixels, aspect 1:8-8:1).',
       inputSchema: {
         type: 'object',
         properties: {
           image_url: { type: 'string', description: 'Public URL of the source image' },
-          upscale_factor: { type: 'string', enum: ['1', '2', '4', '8'], default: '2', description: 'Multiplies width AND height. 1 = enhance at the same size' },
+          model: { type: 'string', enum: ['kie', 'nano-banana-3'], default: 'kie', description: 'kie = Kie Image Upscale (upscale_factor, billed by output pixels); nano-banana-3 = Nano Banana 3 Upscale (resolution 2K/4K/8K, 6/9/18 cr)' },
+          resolution: { type: 'string', enum: ['2K', '4K', '8K'], default: '2K', description: 'nano-banana-3 only: target resolution. 8K works best from a 2K+ source' },
+          output_format: { type: 'string', enum: ['auto', 'jpeg', 'png', 'webp'], default: 'auto', description: 'nano-banana-3 only (auto = JPEG). Kie Image Upscale always returns PNG' },
+          upscale_factor: { type: 'string', enum: ['1', '2', '4', '8'], default: '2', description: 'model kie only: multiplies width AND height. 1 = enhance at the same size' },
           filename: { type: 'string' },
           download_dir: { type: 'string', description: 'Absolute directory to save into (created if missing). Defaults to the server\'s kie/assets/raw/.' },
           wait: { type: 'boolean', default: true, description: 'Set false to submit and return immediately with the task_id (async mode) — then poll with check_task and fetch with download_result.' },
@@ -3496,10 +3503,14 @@ const handleCallToolInner = async (request) => {
         const isVideo = name === 'upscale_video';
         const src = isVideo ? args.video_url : args.image_url;
         if (!src) return { content: [{ type: 'text', text: `${name} needs ${isVideo ? 'video_url' : 'image_url'} (a public URL — upload local files with upload_file first).` }], isError: true };
-        const upModel = isVideo ? 'video/upscale' : 'kie/image-upscale';
-        const upInput = isVideo ? { video_url: src, resolution: args.resolution || '2K' } : { image_url: src, upscale_factor: String(args.upscale_factor ?? '2') };
+        const nb3 = !isVideo && args.model === 'nano-banana-3';
+        const upModel = isVideo ? 'video/upscale' : nb3 ? 'nano-banana-3-upscale' : 'kie/image-upscale';
+        const upInput = isVideo ? { video_url: src, resolution: args.resolution || '2K' }
+          : nb3 ? { image_url: src, resolution: args.resolution || '2K', ...(args.output_format && args.output_format !== 'auto' ? { output_format: args.output_format } : {}) }
+          : { image_url: src, upscale_factor: String(args.upscale_factor ?? '2') };
         const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        const outFilename = sanitizeFilename(args.filename) || (isVideo ? `upscaled-${upInput.resolution}-${ts}.mp4` : `upscaled-${upInput.upscale_factor}x-${ts}.png`);
+        const nb3Ext = { png: 'png', webp: 'webp' }[args.output_format] || 'jpg';
+        const outFilename = sanitizeFilename(args.filename) || (isVideo ? `upscaled-${upInput.resolution}-${ts}.mp4` : nb3 ? `upscaled-nb3-${upInput.resolution}-${ts}.${nb3Ext}` : `upscaled-${upInput.upscale_factor}x-${ts}.png`);
         const result = await kieRequest('POST', '/api/v1/jobs/createTask', { model: upModel, input: upInput });
         const taskId = result.data?.taskId || result.taskId;
         if (!taskId) return { content: [{ type: 'text', text: `Failed to start the upscale — no taskId.\n${JSON.stringify(result, null, 2)}` }] };
@@ -3511,7 +3522,7 @@ const handleCallToolInner = async (request) => {
         if (resultUrls.length === 0) return { content: [{ type: 'text', text: `Upscale task ${taskId} done but no result URLs.\n${JSON.stringify(pollResult, null, 2)}` }] };
         const outPath = await downloadToFile(resultUrls[0], join(resolveOutputDir(args), outFilename));
         upEntry.status = 'downloaded'; appendTaskLog(upEntry);
-        return { content: [{ type: 'text', text: [`✅ ${isVideo ? `Video upscaled to ${upInput.resolution}` : `Image upscaled ${upInput.upscale_factor}x`}!`, `Task ID: ${taskId}`, `Cost: ${formatCost(upModel, pollResult)}`, ``, `Downloaded to: ${outPath}`, `Result URL: ${resultUrls[0]}`].join('\n') }] };
+        return { content: [{ type: 'text', text: [`✅ ${isVideo ? `Video upscaled to ${upInput.resolution}` : nb3 ? `Image upscaled to ${upInput.resolution} (Nano Banana 3)` : `Image upscaled ${upInput.upscale_factor}x`}!`, `Task ID: ${taskId}`, `Cost: ${formatCost(upModel, pollResult)}`, ``, `Downloaded to: ${outPath}`, `Result URL: ${resultUrls[0]}`].join('\n') }] };
       }
 
       case 'seedream_layer_decompose': {

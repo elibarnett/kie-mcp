@@ -793,3 +793,15 @@ test('v5.13.0 — Nano Banana 3 (#156) and LongCat Avatar 1.6 (#159)', async () 
   assert.equal(est({}).uncertain, true, 'unknown audio length → flagged');
   assert.ok(!PRICING_ESTIMATED.has('longcat/avatar-1-6'), 'measured live');
 });
+
+test('v5.14.0 — upscale_image model=nano-banana-3 (#157)', async () => {
+  const { estimateCallCredits: est } = await import('../server.mjs');
+  const { PRICING, PRICING_ESTIMATED } = await import('../data/pricing.mjs');
+  assert.equal(PRICING['nano-banana-3-upscale'], 6);
+  assert.deepEqual(['2K', '4K', '8K'].map((resolution) => est('upscale_image', { image_url: 'u', model: 'nano-banana-3', resolution }).credits), [6, 9, 18]);
+  const d = est('upscale_image', { image_url: 'u', model: 'nano-banana-3' });
+  assert.equal(d.credits, 6, '2K default');
+  assert.equal(d.uncertain, true, 'published price, not live-verified');
+  assert.ok(PRICING_ESTIMATED.has('nano-banana-3-upscale'));
+  assert.equal(est('upscale_image', { image_url: 'u', upscale_factor: '4' }).credits, 4, 'default model unchanged');
+});

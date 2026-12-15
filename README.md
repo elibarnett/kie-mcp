@@ -33,7 +33,7 @@ Just ask Claude things like:
 - **MiniMax H3 Image** (NEW Nov 2026): text-to-image + 16-reference editing, 1.8 cr at 1K/2K, 5.5 cr at 4K, exact custom sizes
 - **Kling Image 4.0** (NEW Nov 2026): native 2K / 4K / 8K T2I + I2I with `@image_N` references, named `@elements` and coherent 2–10 image series (11.3 / 17 / 28.3 cr per image), plus **Long Image** — a whole e-commerce product detail page or web page design as one tall image (42.5–155 cr)
 - **KIE NSFW Moderation** (NEW Nov 2026): `moderate_content` — pass / block verdict for a prompt, an image or both (adult / social / strict), 0.15 cr per check
-- **Kie Image Upscale** (NEW Nov 2026): `upscale_image` — 2x / 4x / 8x with text-preserving detail restoration, 1.5–12 cr
+- **Kie Image Upscale** (NEW Nov 2026): `upscale_image` — 2x / 4x / 8x with text-preserving detail restoration, 1.5–12 cr; `model: "nano-banana-3"` (NEW Dec 2026) upscales to 2K / 4K / 8K for 6 / 9 / 18 cr
 - **Alibaba**: Wan 2.7 Image / Image Pro
 - **Ideogram**: v3, Character, Edit, Remix, Reframe
 - **xAI Grok Imagine Image 2.0** (#2 Arena T2I + edit; free segment map → region-targeted edit chain; whole-image edits of ANY uploaded image)
