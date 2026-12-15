@@ -2,6 +2,22 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.14.0] — 2026-12-15
+
+Part of #157, filed by the weekly live check. Nano Banana 3 Segment and Layer Decomposition stay on hold under #157.
+
+### Added
+
+- **Nano Banana 3 Upscale** in `upscale_image`, chosen by `model: "nano-banana-3"` (#157). It upscales to a fixed target `resolution` of 2K / 4K / 8K for **6 / 9 / 18 cr** per image (default 2K), with `output_format` auto (JPEG) / jpeg / png / webp. Input: one PNG or JPEG, ≤ 50 MB, ≤ 8192×8192 total pixels, aspect ratio 1:8–8:1. The default `model: "kie"` (Kie Image Upscale, `upscale_factor`) is unchanged. The new options were added to the schema; nothing existing changed.
+
+### Live
+
+No paid calls (Eli's choice, 2026-12-15: free checks only). Verified against kie's docs (`docs.kie.ai/market/google/nano-banana-3-upscale`) and its published price (kie.ai/nano-banana-3). The slug answers an empty request with 422 `image_url is required` (alive, no charge).
+
+### Not live-verified
+
+- `nano-banana-3-upscale`: published price only (PRICING_ESTIMATED), so the MCP labels its cost an estimate.
+
 ## [5.13.0] — 2026-12-14
 
 Closes #156 and #159, both filed by the weekly live check.

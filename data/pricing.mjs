@@ -47,6 +47,7 @@ export const PRICING = {
   'google/nano-banana-edit': 4,
   'nano-banana-2': 8,                  // kie doubled it Oct 2026: 8 / 12 / 18 cr at 1K / 2K / 4K (live 1K charge 8.0, 2026-10-07; was 4)
   'nano-banana-2-1': 4,                // Nano Banana 2.1 (Oct 2026): 4 / 6 / 9 cr at 1K / 2K / 4K (live 1K 4.0, 2K 6.0)
+  'nano-banana-3-upscale': 6,          // Nano Banana 3 Upscale (Dec 2026, upscale_image model=nano-banana-3): 6 / 9 / 18 cr at 2K / 4K / 8K — published price, not live-verified 2026-12-15
   'nano-banana-3': 4,                  // Nano Banana 3 (Dec 2026): 4 / 6 / 9 / 18 cr at 1K / 2K / 4K / 8K — published price, not live-verified 2026-12-14
   'nano-banana-2-lite': 4,             // empirical 2026-07-02: one 1K gen consumed exactly 4.00 credits (kie's site advertises 3 — the balance delta says otherwise)
   'nano-banana-pro': 24,
@@ -278,6 +279,7 @@ export const PRICE_TIERS = {
   'nano-banana-2': { opt: 'resolution', prices: { '1K': 8, '2K': 12, '4K': 18 } },
   'nano-banana-2-1': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9 } },
   'nano-banana-3': { opt: 'resolution', prices: { '1K': 4, '2K': 6, '4K': 9, '8K': 18 } },
+  'nano-banana-3-upscale': { opt: 'resolution', prices: { '2K': 6, '4K': 9, '8K': 18 } },
   'flux-3/klein-text-to-image': { opt: 'resolution', prices: { '1K': 1.6, '2K': 2.5, '4K': 6.5 } },
   'flux-3/klein-edit-image': { opt: 'resolution', prices: { '1K': 1.6, '2K': 2.5, '4K': 6.5 } },
   'gpt-image-2-5/flare-text-to-image': { opt: 'resolution', prices: { '1K': 6, '2K': 10, '4K': 16 } },
@@ -370,7 +372,7 @@ export const PRICING_ESTIMATED = new Set([
   'gemini-omni/video',
   'gemini-omni/flash-1-1',
   'nano-banana-2', 'nano-banana-2-1',  // resolution-tiered; table prices 1K
-  'nano-banana-3',  // published price, not live-verified 2026-12-14 (1K/2K/4K/8K = 4/6/9/18)
+  'nano-banana-3', 'nano-banana-3-upscale',  // published price, not live-verified 2026-12-14 (1K/2K/4K/8K = 4/6/9/18)
   'flux-3/klein-text-to-image', 'flux-3/klein-edit-image',  // resolution-tiered 1.6/2.5/6.5
   'gpt-image-2-5/flare-text-to-image', 'gpt-image-2-5/flare-image-to-image',  // resolution-tiered 6/10/16
   'gpt-image-2-5/sunburst-text-to-image', 'gpt-image-2-5/sunburst-image-to-image',
