@@ -805,3 +805,56 @@ test('v5.14.0 — upscale_image model=nano-banana-3 (#157)', async () => {
   assert.ok(PRICING_ESTIMATED.has('nano-banana-3-upscale'));
   assert.equal(est('upscale_image', { image_url: 'u', upscale_factor: '4' }).credits, 4, 'default model unchanged');
 });
+
+test('v5.15.0 — PixVerse V7 (#161), HappyWan (#158), NB3 layers + segment (#157)', async () => {
+  const { VIDEO_MODEL_REGISTRY: V, estimateCallCredits } = await import('../server.mjs');
+  const { PRICING, PRICING_ESTIMATED } = await import('../data/pricing.mjs');
+  const { AUDIO_TOOLS_REGISTRY: A } = await import('../data/registry-audio.mjs');
+  const est = (model, model_options) => estimateCallCredits('generate_video', { model, model_options });
+
+  // PixVerse V7
+  assert.deepEqual(V['pixverse-v7/text-to-video'].buildInput('p', '21:9', [], {}), { prompt: 'p', aspect_ratio: '21:9', quality: '720p', duration: 5 });
+  assert.deepEqual(V['pixverse-v7/image-to-video'].buildInput('', undefined, ['a', 'b'], { quality: '2k', duration: 60, generate_audio_switch: false }),
+    { image_urls: ['a'], quality: '2k', duration: 60, generate_audio_switch: false });
+  assert.equal(est('pixverse-v7/text-to-video', {}).credits, 71, '720p × 5 s default');
+  assert.equal(est('pixverse-v7/image-to-video', { quality: '2k', duration: 10 }).credits, 534);
+  assert.equal(est('pixverse-v7/text-to-video', { quality: '480p', duration: 3, generate_audio_switch: true }).credits, 21.6, 'audio is free');
+  assert.equal(V['pixverse-v7/reference-to-video'], undefined, 'R2V not added (reference-video billing unproven)');
+
+  // HappyWan
+  const hw = V['happywan/video'];
+  assert.deepEqual(hw.buildInput('p', undefined, [], {}), { resolution: '480P', aspect_ratio: 'adaptive', duration: 5, prompt: 'p' }, 'default 5 s (Eli 2026-12-15)');
+  assert.equal(hw.buildInput('p', '16:9', [], { duration: -1 }).duration, -1, '-1 allowed');
+  const fl = hw.buildInput('', '16:9', ['f', 'l'], {});
+  assert.deepEqual([fl.first_frame_url, fl.last_frame_url, fl.reference_image_urls], ['f', 'l', undefined], '1-2 images → frames');
+  assert.deepEqual(hw.buildInput('p', '16:9', ['a', 'b', 'c'], {}).reference_image_urls, ['a', 'b', 'c'], '3+ images → references');
+  assert.deepEqual(hw.buildInput('p', '16:9', ['a'], { image_role: 'reference' }).reference_image_urls, ['a']);
+  const ed = hw.buildInput('make it night', '16:9', [], { reference_task_type: 'edit', reference_video_urls: ['v'] });
+  assert.deepEqual([ed.duration, ed.aspect_ratio, ed.reference_task_type], [-1, 'adaptive', 'edit'], 'edit forces -1 + adaptive');
+  assert.throws(() => hw.buildInput('p', '16:9', [], { reference_task_type: 'extend' }), /reference_video_urls/);
+  assert.throws(() => hw.buildInput('p', '16:9', [], { reference_task_type: 'edit', reference_video_urls: ['v'], duration: 5 }), /-1/);
+  assert.throws(() => hw.buildInput('p', '16:9', ['a'], { first_frame_url: 'f', image_role: 'reference' }), /cannot be combined/);
+  assert.throws(() => hw.buildInput('', '16:9', [], {}), /prompt or at least one/);
+  assert.throws(() => hw.buildInput('p', '16:9', [], { duration: 1 }), /2 to 45/);
+  assert.equal(est('happywan/video', {}).credits, 50, '480P × 5 s');
+  assert.equal(est('happywan/video', { resolution: '1080P', duration: 10 }).credits, 400);
+  assert.equal(est('happywan/video', { duration: -1 }).credits, 150, '-1 priced at 15 s');
+  assert.equal(est('happywan/video', { duration: -1 }).uncertain, true);
+  assert.equal(est('happywan/video', { resolution: '720P', duration: 5, reference_video_urls: ['v'], input_video_seconds: 10 }).credits, 300, 'input billed at the output rate');
+  assert.equal(est('happywan/video-prime', { resolution: '720P', duration: 5, reference_video_urls: ['v'], input_video_seconds: 10 }).credits, 308, '28 × 5 + 16.8 × 10');
+  assert.equal(est('happywan/video-prime', {}).credits, 68);
+
+  // Nano Banana 3 layers + segment
+  const tool = (name, args) => estimateCallCredits(name, args);
+  assert.equal(tool('seedream_layer_decompose', { tier: 'nb3', image_url: 'u' }).credits, 16, 'auto ≈ 4 layers × 4 cr @1K');
+  assert.equal(tool('seedream_layer_decompose', { tier: 'nb3', image_url: 'u', size: '2K', num_layers: 5 }).credits, 30, 'kie example: 5 × 6');
+  assert.equal(tool('seedream_layer_decompose', { tier: 'nb3', image_url: 'u', size: '8K', layer_prompts: ['bg', 'a', 'b'] }).credits, 54);
+  assert.equal(tool('seedream_layer_decompose', { tier: 'flash', prompt: 'x' }).credits, 9.72, 'older tiers unchanged');
+  assert.equal(tool('nano_banana_segment', { image_url: 'u', objects: ['a', 'b'] }).credits, 8, 'kie example: 2 objects @1K');
+  assert.equal(tool('nano_banana_segment', { image_url: 'u', marked_image_url: 'm', resolution: '4K' }).credits, 9);
+  assert.equal(A['nano_banana_segment'].pricingKey, 'nano-banana-3-segment');
+  for (const k of ['pixverse-v7/text-to-video', 'pixverse-v7/image-to-video', 'happywan/video', 'happywan/video-prime', 'nano-banana-3-segment', 'nano-banana-3-layer-decomposition']) {
+    assert.equal(typeof PRICING[k], 'number', `${k} priced`);
+    assert.ok(PRICING_ESTIMATED.has(k), `${k} is a published-price estimate`);
+  }
+});
