@@ -507,6 +507,57 @@ export const VIDEO_MODEL_REGISTRY = {
     },
   },
 
+  // ── Seedance 2.6 (Dec 2026, #166) — same surface as 2.5 Flash, 720p / 1080p / 4k, bigger reference limits.
+  //    Published (beta) per second: 66.5 / 167.5 / 267; with reference video 40.5 / 100.5 / 165.5 × (input + output). ──
+  'bytedance/seedance-2-6': {
+    name: 'Seedance 2.6 (ByteDance)',
+    description: 'NEW (Dec 2026) — ByteDance Seedance 2.6: 4-30s takes with co-generated audio at 720p / 1080p / 4K. Three exclusive modes: text-to-video, first frame (+ optional last frame), or multimodal references (≤30 images, ≤10 videos, ≤10 audio clips; ≤30 s of video and of audio in total), with edit / extend of a reference video. Per second: 720p 66.5 / 1080p 167.5 / 4K 267 cr; with reference video 40.5 / 100.5 / 165.5 cr × (input + output seconds). Premium — a 5 s 720p clip is 332.5 cr. kie marks these prices as beta.',
+    capabilities: ['cinematic', 'audio', 'character', 'multi-reference', 'first-last-frame', 'video-edit', 'extend', '4k', 'premium', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'bytedance/seedance-2-6',
+    maxPromptChars: 20480,
+    aspectRatios: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9', 'adaptive'],
+    options: {
+      duration: { type: 'number', min: -1, max: 30, default: 5, description: 'Seconds, 4-30. -1 = let the model choose (required for omni_reference_task_type="edit", where the output matches the input video)' },
+      resolution: { type: 'string', enum: ['720p', '1080p', '4k'], default: '720p', description: 'Per second without video input: 720p 66.5, 1080p 167.5, 4k 267 cr (with reference video: 40.5 / 100.5 / 165.5 × input + output seconds). 1080p / 4k are 10-bit HEVC' },
+      generate_audio: { type: 'boolean', default: true, description: 'Co-generate audio. kie\'s default is ON — set false for silent clips' },
+      first_frame_url: { type: 'string', description: 'First frame image URL (else image_urls[0]). Exclusive with the reference_* lists; forces aspect_ratio "adaptive"' },
+      last_frame_url: { type: 'string', description: 'Last frame image URL — requires a first frame' },
+      reference_image_urls: { type: 'array', description: 'Up to 30 reference images (multimodal reference mode — NOT first/last frames)' },
+      reference_video_urls: { type: 'array', description: 'Up to 10 reference videos (mp4/mov/mkv, 2-30s each, ≤30s total; billed at the lower with-video rate on input + output seconds)' },
+      reference_audio_urls: { type: 'array', description: 'Up to 10 reference audio clips (wav/mp3/aac/ogg, 2-30s each, ≤30s total)' },
+      omni_reference_task_type: { type: 'string', enum: ['auto', 'reference', 'edit', 'extend'], description: 'Only with reference_* inputs. edit / extend need reference_video_urls and run at aspect_ratio "adaptive" (edit also at duration -1) — both are set for you' },
+      return_last_frame: { type: 'boolean', description: 'Also return the final frame as an image (for chaining shots)' },
+      web_search: { type: 'boolean', description: 'Let the model search the web for references' },
+      output_format: { type: 'string', enum: ['mp4', 'mov'], default: 'mp4' },
+      nsfw_checker: { type: 'boolean', description: 'Extra content filtering (kie default off)' },
+    },
+    buildInput(prompt, aspectRatio, imageUrls, opts) {
+      const id = 'bytedance/seedance-2-6';
+      const refs = ['reference_image_urls', 'reference_video_urls', 'reference_audio_urls'].filter((k) => Array.isArray(opts[k]) && opts[k].length);
+      const first = opts.first_frame_url || (refs.length ? undefined : imageUrls?.[0]);
+      const last = opts.last_frame_url || (refs.length || opts.first_frame_url ? undefined : imageUrls?.[1]);
+      if (opts.first_frame_url && refs.length) throw new Error(`${id}: first/last frames and reference_* inputs are separate modes — use one or the other`);
+      if (opts.last_frame_url && !first) throw new Error(`${id}: last_frame_url requires a first frame (first_frame_url or image_urls[0])`);
+      if (opts.reference_image_urls?.length > 30) throw new Error(`${id}: at most 30 reference images`);
+      if (opts.reference_video_urls?.length > 10 || opts.reference_audio_urls?.length > 10) throw new Error(`${id}: at most 10 reference videos and 10 reference audio clips`);
+      const type = opts.omni_reference_task_type;
+      if (type && !refs.length) throw new Error(`${id}: omni_reference_task_type only applies with reference_image_urls / reference_video_urls / reference_audio_urls`);
+      if ((type === 'edit' || type === 'extend') && !opts.reference_video_urls?.length) throw new Error(`${id}: omni_reference_task_type="${type}" needs reference_video_urls`);
+      const dur = opts.duration ?? 5;
+      if (dur !== -1 && (!Number.isInteger(dur) || dur < 4 || dur > 30)) throw new Error(`${id}: duration must be a whole 4-30s (or -1 for automatic), got ${dur}`);
+      const adaptive = first || type === 'edit' || type === 'extend';
+      const input = { prompt, aspect_ratio: adaptive ? 'adaptive' : (aspectRatio || 'adaptive'), duration: type === 'edit' ? -1 : dur, resolution: opts.resolution || '720p' };
+      if (first) input.first_frame_url = first;
+      if (last) input.last_frame_url = last;
+      for (const k of refs) input[k] = opts[k];
+      for (const k of ['generate_audio', 'omni_reference_task_type', 'return_last_frame', 'web_search', 'output_format', 'nsfw_checker']) {
+        if (opts[k] !== undefined) input[k] = opts[k];
+      }
+      return input;
+    },
+  },
+
   // ── LTX 2.5 (Nov 2026, #143) — native synced audio (dialogue, SFX, ambience), multi-shot prompts.
   //    Fast 10.8 / 15.6 / 22.8 cr/s (720p / 1080p / 1440p); Pro 14.4 / 20.4 (720p / 1080p). fps is free. ──
   'ltx/2-5-fast-text-to-video': {
@@ -1361,6 +1412,44 @@ export const VIDEO_MODEL_REGISTRY = {
       return { prompt, first_frame_url: imageUrls[0], duration: opts.duration ?? 5, resolution: '720p', aspect_ratio: aspectRatio || '16:9' };
     },
   },
+  // ── Kling 4.5 Preview (Dec 2026, #165) — 480p 8.8 / 1080p 35.4 cr/s on output seconds (kie promo price).
+  //    kie has no duration default (the model picks, else 30 s, billed on the real length); the MCP always sends one. ──
+  'kling-4-5-preview/text-to-video': {
+    name: 'Kling 4.5 Preview T2V',
+    description: 'NEW (Dec 2026) — Kling 4.5 Preview text-to-video: any whole 3-45 s, 480p or 1080p, native audio. 8.8 cr/s at 480p, 35.4 at 1080p (kie\'s limited-time promo price). aspect_ratio "auto" lets the model follow the prompt (16:9 otherwise). MCP defaults: 480p, 5 s (44 cr); kie\'s own default is 1080p.',
+    capabilities: ['cinematic', 'audio', 'long-form', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'kling-4.5-preview/text-to-video',
+    maxPromptChars: 52000,
+    aspectRatios: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+    options: {
+      duration: { type: 'number', min: 3, max: 45, default: 5, description: 'Whole seconds, 3-45 (always sent, so the cost is known upfront)' },
+      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '8.8 / 35.4 cr per second' },
+    },
+    buildInput(prompt, aspectRatio, _imgs, opts) {
+      return { prompt, aspect_ratio: aspectRatio || 'auto', resolution: opts.resolution || '480p', duration: opts.duration ?? 5 };
+    },
+  },
+  'kling-4-5-preview/image-to-video': {
+    name: 'Kling 4.5 Preview I2V',
+    description: 'NEW (Dec 2026) — Kling 4.5 Preview image-to-video: image_urls[0] is the first frame, image_urls[1] an optional last frame (JPG/PNG ≤ 30 MB, ≥ 300 px, 2:5-5:2). Any whole 3-45 s, 480p or 1080p, prompt optional. Same price as the T2V: 8.8 / 35.4 cr/s. MCP defaults: 480p, 5 s (44 cr).',
+    capabilities: ['image-to-video', 'first-last-frame', 'audio', 'long-form', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'kling-4.5-preview/image-to-video',
+    requiresImage: true,
+    maxPromptChars: 52000,
+    aspectRatios: [],
+    options: {
+      duration: { type: 'number', min: 3, max: 45, default: 5, description: 'Whole seconds, 3-45 (always sent, so the cost is known upfront)' },
+      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '8.8 / 35.4 cr per second' },
+    },
+    buildInput(prompt, _ar, imageUrls, opts) {
+      const input = { first_frame_url: imageUrls[0], resolution: opts.resolution || '480p', duration: opts.duration ?? 5 };
+      if (imageUrls[1]) input.last_frame_url = imageUrls[1];
+      if (prompt) input.prompt = prompt;
+      return input;
+    },
+  },
   'kling-3-omni/reference-to-video': {
     name: 'Kling 3.0 Omni R2V',
     description: 'NEW (Aug 2026) — Kling O3 reference-to-video: character/style consistency from reference images, multi-shot scripting, optional audio. 14 cr/s @720p no-audio (+video-input tier 20/27).',
@@ -1808,6 +1897,38 @@ export const VIDEO_MODEL_REGISTRY = {
 
   // ── PixVerse V6 (NEW March 2026 — AISphere's budget all-rounder; added July 2026) ──
   // ── PixVerse V6 Max (Oct 2026) — the higher-quality V6 tier; no templates / multi-clip ──
+  // ── Muse Video 2.0 (Dec 2026, #167) — 720p only, 6 cr per second of output. ──
+  'muse/video-2-0': {
+    name: 'Muse Video 2.0',
+    description: 'NEW (Dec 2026) — Muse Video 2.0: text-to-video and multi-reference video at 720p — ≤ 20 reference images, ≤ 5 reference videos (≤ 30 s total) and ≤ 5 audio clips, called @Image1 / @Video1 / @Audio1 in the prompt (one image + "use @Image1 as the first frame" = image-to-video); previous_video continues a shot. 4-30 s or -1 (the model decides). 6 cr per second of output (inputs are not billed). MCP default: 10 s (60 cr), kie\'s default.',
+    capabilities: ['cinematic', 'audio', 'multi-reference', 'image-to-video', 'extend', 'budget', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'muse/video-2-0',
+    maxPromptChars: 32000,
+    aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'auto'],
+    options: {
+      duration: { type: 'number', min: -1, max: 30, default: 10, description: 'Whole seconds 4-30, or -1 = the model decides (billed on the real length)' },
+      reference_images: { type: 'array', description: 'Up to 20 reference images, @Image1… in order (default: image_urls)' },
+      reference_videos: { type: 'array', description: 'Up to 5 reference videos (MP4/MOV, ≤ 30 s in total), @Video1…' },
+      reference_audios: { type: 'array', description: 'Up to 5 reference audio clips (WAV/MP3/OGG/FLAC/M4A), @Audio1…' },
+      previous_video: { type: 'string', description: 'A previous shot to continue from — describe only what happens next (the result is a new clip, not appended)' },
+      nsfw_checker: { type: 'boolean', description: 'Extra content filtering (kie default off)' },
+    },
+    buildInput(prompt, aspectRatio, imageUrls, opts) {
+      const id = 'muse/video-2-0';
+      const imgs = opts.reference_images ?? imageUrls ?? [];
+      if (imgs.length > 20) throw new Error(`${id}: at most 20 reference images`);
+      if (opts.reference_videos?.length > 5 || opts.reference_audios?.length > 5) throw new Error(`${id}: at most 5 reference videos and 5 reference audio clips`);
+      const dur = opts.duration ?? 10;
+      if (dur !== -1 && (!Number.isInteger(dur) || dur < 4 || dur > 30)) throw new Error(`${id}: duration must be a whole 4-30 s, or -1, got ${dur}`);
+      const input = { prompt, ratio: aspectRatio || '16:9', resolution: '720p', duration: dur };
+      if (imgs.length) input.reference_images = imgs;
+      if (opts.reference_videos?.length) input.reference_videos = opts.reference_videos;
+      if (opts.reference_audios?.length) input.reference_audios = opts.reference_audios;
+      for (const k of ['previous_video', 'nsfw_checker']) if (opts[k] !== undefined) input[k] = opts[k];
+      return input;
+    },
+  },
   // ── PixVerse V7 (Dec 2026, #161) — 3-60 s, 480p-2K, audio free. kie defaults are 1080p / 10 s; the MCP defaults to 720p / 5 s. ──
   'pixverse-v7/text-to-video': {
     name: 'PixVerse V7 T2V',

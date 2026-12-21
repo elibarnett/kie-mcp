@@ -35,7 +35,7 @@ Just ask Claude things like:
 - **KIE NSFW Moderation** (NEW Nov 2026): `moderate_content` — pass / block verdict for a prompt, an image or both (adult / social / strict), 0.15 cr per check
 - **Kie Image Upscale** (NEW Nov 2026): `upscale_image` — 2x / 4x / 8x with text-preserving detail restoration, 1.5–12 cr; `model: "nano-banana-3"` (NEW Dec 2026) upscales to 2K / 4K / 8K for 6 / 9 / 18 cr
 - **Alibaba**: Wan 2.7 Image / Image Pro
-- **Ideogram**: v3, Character, Edit, Remix, Reframe
+- **Ideogram**: 4.6 Dev T2I + Edit (NEW Dec 2026 — 5 cr up to 2048×2048 px, 10 cr above via exact custom sizes), v3, Character, Edit, Remix, Reframe
 - **xAI Grok Imagine Image 2.0** (#2 Arena T2I + edit; free segment map → region-targeted edit chain; whole-image edits of ANY uploaded image)
 - **ByteDance Seedream 5.0 Pro** (NEW — T2I/I2I + layer decomposition: split any image into layer files)
 - **Qwen Image 3.0 / 3.0 Pro** (NEW — seed, negative prompts, 2K at the 1K price on standard)
@@ -45,14 +45,15 @@ Just ask Claude things like:
 ### Video (85+)
 - **Google Veo 3.1**: Quality / Fast / Lite (T2V + I2V), Extend, 1080p/4K upscale
 - **Alibaba HappyHorse**: 1.1 (NEW — T2V/I2V/R2V with native audio + 7-language lip-sync), 1.0 (T2V/I2V/R2V/Video Edit)
-- **ByteDance Seedance**: 2.5 Flash (NEW Nov 2026 — 480p/720p, 4-30s, 18.5 / 41 cr/s), 2.5 (30s single takes, 1080p, draft→1080p upgrade) / 2.0 / 2.0 Fast / 2.0 Mini (1.5 Pro retired upstream Oct 2026)
-- **Kuaishou Kling**: 4.0 Flash (NEW — 720p, 17 cr/s), 4.0 (NEW — reference-to-video with named @subjects/voices/video refs, keyframe-to-video, 3-30s), 3.0 Omni "O3" (NEW — per-shot multi_prompt scripting, 4K, video Transformation), 3.0, 3.0 Turbo, 2.6, V2.5 Turbo, V2.1 Pro/Standard (V2.1 Master retired upstream Nov 2026), AI Avatar
+- **ByteDance Seedance**: 2.6 (NEW Dec 2026 — 720p / 1080p / 4K, ≤ 30 image + 10 video + 10 audio references, edit / extend; 66.5 / 167.5 / 267 cr/s), 2.5 Flash (NEW Nov 2026 — 480p/720p, 4-30s, 18.5 / 41 cr/s), 2.5 (30s single takes, 1080p, draft→1080p upgrade) / 2.0 / 2.0 Fast / 2.0 Mini (1.5 Pro retired upstream Oct 2026)
+- **Kuaishou Kling**: 4.5 Preview T2V + I2V (NEW Dec 2026 — 3-45 s, 480p 8.8 / 1080p 35.4 cr/s promo), 4.0 Flash (NEW — 720p, 17 cr/s), 4.0 (NEW — reference-to-video with named @subjects/voices/video refs, keyframe-to-video, 3-30s), 3.0 Omni "O3" (NEW — per-shot multi_prompt scripting, 4K, video Transformation), 3.0, 3.0 Turbo, 2.6, V2.5 Turbo, V2.1 Pro/Standard (V2.1 Master retired upstream Nov 2026), AI Avatar
 - **Lightricks LTX 2.5** (NEW Nov 2026): Fast (6–20 s, 720p–1440p, 10.8 / 15.6 / 22.8 cr/s) and Pro (6–10 s, 14.4 / 20.4 cr/s), T2V + I2V with native dialogue/SFX audio and multi-shot prompts; Fast **audio-to-video** animates a picture to your own speech or music
 - **Alibaba Wan**: 3.0 + 3.0 Prime (NEW — unified prompt-or-media, audio), 2.7 (T2V/I2V/Edit/R2V), 2.6, 2.5, 2.2 Turbo, Animate
 - **Google Gemini Omni**: 1.2 Flash (NEW Nov 2026 — any 3-15s, 4 / 9 / 10 / 22 cr/s at 360p-4K, video edit, plus Extend), Video + 1.1 Flash (NEW — first→last-frame mode, 360p-4K; image/voice/video/character references)
 - **MiniMax Hailuo**: H3 (NEW — 2K + native stereo audio, image+video+audio references, first→last-frame I2V), 2.3 Pro/Standard, 02 Pro/Standard
 - **xAI Grok Imagine**: Video 1.5 preview (NEW — I2V with native audio, cheapest audio video), T2V, I2V, Upscale, Extend
 - **Avatar / lip-sync**: LongCat Avatar 1.6 (NEW Dec 2026 — 6 / 12 cr/s at 480p / 720p, 1–180 s audio), OmniHuman 2.0 (NEW — 14 cr/s, up to 5-minute audio), OmniHuman 1.5 (NEW — audio-driven full-body avatar + free subject-detection + human-identification utilities), Volcengine Video Lip-Sync (NEW — re-dub existing footage), Kling AI Avatar, Infinitalk
+- **Muse Video 2.0** (NEW Dec 2026): 720p T2V + multi-reference (≤ 20 images, 5 videos, 5 audio clips) and shot continuation, 4-30 s — 6 cr/s
 - **PixVerse V7** (NEW Dec 2026): T2V + I2V, any 3–60 s, 480p–2K, free native audio — 7.2 / 14.2 / 28.4 / 53.4 cr/s
 - **HappyWan** (NEW Dec 2026): Video + Video Prime — one model for T2V, first/last frame, image/video/audio references, edit and extend; 10 / 20 / 40 cr/s (Prime 13.6 / 28 / 56), reference video billed too
 - **PixVerse V6 / V6 Max** (V6 Max NEW: higher-quality T2V/I2V): T2V, I2V (viral templates), Transition (first→last morph), Fusion R2V (@ref_name), Extend — budget all-rounder with native audio
