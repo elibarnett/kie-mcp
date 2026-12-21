@@ -60,6 +60,8 @@ export const PRICING = {
   'ideogram/character-edit': 5,
   'ideogram/v3-reframe': 5,
   'ideogram/v3-text-to-image': 5,
+  'ideogram/v4-6-dev-text-to-image': 5,  // Ideogram 4.6 Dev (Dec 2026, #164) — per image by OUTPUT size: ≤ 2048×2048 px 5, larger 10 (see estimateCallCredits)
+  'ideogram/v4-6-dev-edit': 5,
   'ideogram/v3-edit': 5,
   'ideogram/v3-remix': 5,
   'ideogram/character-remix': 5,
@@ -192,6 +194,7 @@ export const PRICING = {
   'vidu-q4/image-to-video': 15.2,      // Vidu Q4 (Oct 2026) — published per second: 540p 7.2, 720p 15.2 (default), 1080p 19.2, 2K 30.4, 4K 62.4
   'vidu-q4/reference-to-video': 15.2,  // same tiers
   'bytedance/seedance-2-5-flash': 41,  // Seedance 2.5 Flash (Nov 2026) — kie published (beta): 480p 18.5, 720p 41 cr/s; with reference video 11.5 / 25.5 × (input + output)
+  'bytedance/seedance-2-6': 66.5,  // Seedance 2.6 (Dec 2026, #166) — published (beta): 720p 66.5 / 1080p 167.5 / 4k 267 cr/s; with reference video 40.5 / 100.5 / 165.5 × (input + output) — not live-verified 2026-12-21
   'bytedance/seedance-2-5': 63,  // kie published 2026-08: 480p 28 (17 w/video-input), 720p 63 (38 w/video); entry default 720p. 480p rate empirically confirmed: 4s cost exactly 112 cr
   // ── PixVerse V6 (added July 2026) — kie published per-second tiers; table = 720p no-audio default.
   //    T2V/I2V/transition/extend: 360p 4.0/5.6, 540p 5.6/7.2, 720p 7.2/9.6, 1080p 14.4/18.4 (no-audio/audio).
@@ -209,6 +212,9 @@ export const PRICING = {
   'kling-4/keyframe-to-video': 28.5,   // 720p 28.5 / 1080p 42.5 cr/s on output duration
   'kling-4-flash/reference-to-video': 17, // Kling 4.0 Flash (Nov 2026) — 720p only: 17 cr/s, 11.3 with video input (× input + output)
   'kling-4-flash/image-to-video': 17,
+  'kling-4-5-preview/text-to-video': 8.8,   // Kling 4.5 Preview (Dec 2026, #165) — promo: 480p 8.8 (MCP default) / 1080p 35.4 cr/s — published, not live-verified 2026-12-21
+  'kling-4-5-preview/image-to-video': 8.8,
+  'muse/video-2-0': 6,                      // Muse Video 2.0 (Dec 2026, #167) — 720p only, 6 cr/s of output — published, not live-verified 2026-12-21
   // LTX 2.5 (Nov 2026, #143) — kie published: Fast 10.8 / 15.6 / 22.8 cr/s (720p / 1080p / 1440p), Pro 14.4 / 20.4 (720p / 1080p); default 1080p; fps free. Audio-to-video is billed on the real output length.
   'ltx/2-5-fast-text-to-video': 15.6,
   'ltx/2-5-fast-image-to-video': 15.6,
@@ -313,6 +319,7 @@ export const PRICE_TIERS = {
   // video — credits per second
   'kling/text-to-video': { opt: 'duration', prices: { '5': 12.6, '10': 12.6 }, audio: { opt: 'sound', prices: { '5': 25.2, '10': 25.2 } } },
   'kling/image-to-video': { opt: 'duration', prices: { '5': 12.6, '10': 12.6 }, audio: { opt: 'sound', prices: { '5': 25.2, '10': 25.2 } } },
+  'bytedance/seedance-2-6': { opt: 'resolution', prices: { '720p': 66.5, '1080p': 167.5, '4k': 267 }, videoInput: { opt: 'reference_video_urls', prices: { '720p': 40.5, '1080p': 100.5, '4k': 165.5 } } },
   'bytedance/seedance-2-5-flash': { opt: 'resolution', prices: { '480p': 18.5, '720p': 41 }, videoInput: { opt: 'reference_video_urls', prices: { '480p': 11.5, '720p': 25.5 } } },
   'gemini-omni/flash-1-2': { opt: 'resolution', prices: { '360p': 4, '720p': 9, '1080p': 10, '4k': 22 } },
   'vidu-q4/image-to-video': { opt: 'resolution', prices: { '540p': 7.2, '720p': 15.2, '1080p': 19.2, '2k': 30.4, '4k': 62.4 } },
@@ -325,6 +332,11 @@ export const PRICE_TIERS = {
   'grok-imagine/image-to-video': { opt: 'resolution', prices: { '480p': 2.4, '720p': 4.5, '1080p': 8 } },
   'wan/3-0-video': { opt: 'resolution', prices: { '480P': 8, '720P': 16, '1080P': 32 } },
   'kling-4/reference-to-video': { opt: 'resolution', prices: { '720p': 28.5, '1080p': 42.5 }, videoInput: { opt: 'video_urls', prices: { '720p': 17, '1080p': 25.5 } } },
+  'kling-4-5-preview/text-to-video': { opt: 'resolution', prices: { '480p': 8.8, '1080p': 35.4 } },
+  'kling-4-5-preview/image-to-video': { opt: 'resolution', prices: { '480p': 8.8, '1080p': 35.4 } },
+  // Ideogram 4.6 Dev: tier by OUTPUT pixels (custom width × height > 2048 × 2048 = 4K); never set by the caller.
+  'ideogram/v4-6-dev-text-to-image': { opt: 'size_tier', prices: { '2K': 5, '4K': 10 } },
+  'ideogram/v4-6-dev-edit': { opt: 'size_tier', prices: { '2K': 5, '4K': 10 } },
   'kling-4/keyframe-to-video': { opt: 'resolution', prices: { '720p': 28.5, '1080p': 42.5 } },
   'ltx/2-5-fast-text-to-video': { opt: 'resolution', prices: { '720p': 10.8, '1080p': 15.6, '1440p': 22.8 } },
   'ltx/2-5-fast-image-to-video': { opt: 'resolution', prices: { '720p': 10.8, '1080p': 15.6, '1440p': 22.8 } },
@@ -386,6 +398,7 @@ export const PRICING_ESTIMATED = new Set([
   'gemini-omni/flash-1-1',
   'nano-banana-2', 'nano-banana-2-1',  // resolution-tiered; table prices 1K
   'nano-banana-3-layer-decomposition', 'nano-banana-3-segment',  // per-output-image billing, published not live-verified 2026-12-15
+  'bytedance/seedance-2-6', 'kling-4-5-preview/text-to-video', 'kling-4-5-preview/image-to-video', 'muse/video-2-0',  // published price, not live-verified 2026-12-21
   'pixverse-v7/text-to-video', 'pixverse-v7/image-to-video',  // published, not live-verified 2026-12-15
   'happywan/video', 'happywan/video-prime',  // output + input-video billing, published not live-verified 2026-12-15
   'nano-banana-3', 'nano-banana-3-upscale',  // published price, not live-verified 2026-12-14 (1K/2K/4K/8K = 4/6/9/18)

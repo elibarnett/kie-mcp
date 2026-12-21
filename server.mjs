@@ -269,6 +269,16 @@ function estimateCallCredits(name, args = {}) {
       const big = opts.width * opts.height > 4500000;
       price = PRICE_TIERS[id].prices[big ? '4K' : '2K']; tier = `${opts.width}×${opts.height} → ${big ? '4K' : '1K/2K'} tier`;
     }
+    // Ideogram 4.6 Dev: billed by OUTPUT size — a custom width × height above 2048 × 2048 px is the 4K tier.
+    // Presets are all ≤ 2048²; edit "auto" keeps the source image's size, which the MCP cannot see.
+    let sizeUnknown = false;
+    if (id.startsWith('ideogram/v4-6-dev-')) {
+      const big = opts.width && opts.height && opts.width * opts.height > 2048 * 2048;
+      price = PRICE_TIERS[id].prices[big ? '4K' : '2K'];
+      tier = opts.width && opts.height ? `${opts.width}×${opts.height} → ${big ? '4K' : '2K'} tier` : '≤ 2048×2048 → 2K tier';
+      sizeUnknown = id === 'ideogram/v4-6-dev-edit' && !(opts.width && opts.height) && !['square_hd', 'square', 'portrait_4_3', 'portrait_16_9', 'landscape_4_3', 'landscape_16_9'].includes(args.aspect_ratio);
+      if (sizeUnknown) tier = 'auto = the source image\'s size; 10 cr if it is above 2048×2048 px';
+    }
     const p = price ?? PRICING[key];
     if (typeof p !== 'number') return null;
     // Kling Image 4.0: per output image × count, + 0.5 cr per reference image or element (T2I has none).
@@ -290,7 +300,7 @@ function estimateCallCredits(name, args = {}) {
       const n = Math.max(args.image_urls?.length || 0, 1);
       return { credits: fmt(p + perInput * n), basis: `${id}${tier ? ` (${tier})` : ''}: ${p} cr per image + ${perInput} cr × ${n} input image${n > 1 ? 's' : ''}`, uncertain: PRICING_ESTIMATED.has(id) };
     }
-    return { credits: fmt(p), basis: `${id}${tier ? ` (${tier})` : ''}: ${p} cr per image`, uncertain: PRICING_ESTIMATED.has(id) || PRICING_ESTIMATED.has(key) };
+    return { credits: fmt(p), basis: `${id}${tier ? ` (${tier})` : ''}: ${p} cr per image`, uncertain: sizeUnknown || PRICING_ESTIMATED.has(id) || PRICING_ESTIMATED.has(key) };
   }
   if (name === 'generate_video') {
     const id = args.model || 'veo-3/text-to-video';
@@ -320,11 +330,15 @@ function estimateCallCredits(name, args = {}) {
       if (hasIn) parts.push(`${inRate} cr/s × ${inSecs}s of reference video${opts.input_video_seconds ? '' : ' (assumed ≈ output — pass model_options.input_video_seconds)'}`);
       return { credits: fmt(p * dur + inRate * inSecs), basis: `${id} (${tier}): ${parts.join(' + ')}`, uncertain: true };
     }
+    // duration -1 = the model picks the length (billed on the real one): assume the longest, so max_credits stays safe.
+    const autoLen = Number(opts.duration) === -1 || (opts.duration === undefined && opts.omni_reference_task_type === 'edit');
+    const maxLen = def?.options?.duration?.max || 15;
     if (videoInput) {
-      const dur = Number(opts.duration ?? def?.options?.duration?.default ?? 5) || 5;
-      return { credits: fmt(p * dur * 2), basis: `${id} (${tier}): ${p} cr/s × (output ${dur}s + input video, assumed ≈ output)`, uncertain: true };
+      const dur = autoLen ? maxLen : Number(opts.duration ?? def?.options?.duration?.default ?? 5) || 5;
+      return { credits: fmt(p * dur * 2), basis: `${id} (${tier}): ${p} cr/s × (output ${dur}s${autoLen ? ' — duration -1, longest assumed' : ''} + input video, assumed ≈ output)`, uncertain: true };
     }
     if (id === 'bytedance/seedance-2-5-draft') return { credits: fmt(p * 5), basis: `${p} cr/s × the draft's duration (assumed 5s; billed on the real length)`, uncertain: true };
+    if (autoLen) return { credits: fmt(p * maxLen), basis: `${id}${tier ? ` (${tier})` : ''}: ${p} cr/s × ${maxLen}s (duration -1: the model picks the length — the longest assumed; billed on the real one)`, uncertain: true };
     const dur = Number(opts.duration ?? def?.options?.duration?.default ?? 5) || 5;
     return { credits: fmt(p * dur), basis: `${id}${tier ? ` (${tier})` : ''}: ${p} cr/s × ${dur}s`, uncertain: PRICING_ESTIMATED.has(id) };
   }
@@ -1364,7 +1378,7 @@ function renderProfileBrief(profile, request) {
   return lines.join('\n');
 }
 
-const SERVER_INFO = { name: 'kie-art', version: '5.15.0' };
+const SERVER_INFO = { name: 'kie-art', version: '5.16.0' };
 const SERVER_CAPS = { capabilities: { tools: {}, prompts: {} } };
 
 // Handler functions — extracted so they can be registered on multiple server instances (HTTP sessions)

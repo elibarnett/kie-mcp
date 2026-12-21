@@ -858,3 +858,66 @@ test('v5.15.0 — PixVerse V7 (#161), HappyWan (#158), NB3 layers + segment (#15
     assert.ok(PRICING_ESTIMATED.has(k), `${k} is a published-price estimate`);
   }
 });
+
+test('v5.16.0 — Ideogram 4.6 Dev (#164), Kling 4.5 Preview (#165), Seedance 2.6 (#166), Muse Video 2.0 (#167)', async () => {
+  const { MODEL_REGISTRY: I, VIDEO_MODEL_REGISTRY: V, estimateCallCredits } = await import('../server.mjs');
+  const { PRICING, PRICING_ESTIMATED } = await import('../data/pricing.mjs');
+  const est = (model, model_options) => estimateCallCredits('generate_video', { model, model_options });
+  const img = (args) => estimateCallCredits('generate_image', args);
+
+  // Ideogram 4.6 Dev
+  const it = I['ideogram/v4-6-dev-text-to-image'];
+  const ie = I['ideogram/v4-6-dev-edit'];
+  assert.deepEqual(it.buildInput('p', undefined, null, {}), { prompt: 'p', image_size: 'auto' });
+  assert.deepEqual(it.buildInput('p', '2:3', null, {}).image_size, { width: 1664, height: 2496 }, 'tool default 2:3 → exact size within 2K');
+  assert.deepEqual(ie.buildInput('p', '2:3', ['src'], {}).image_size, 'auto', 'edit ignores plain ratios');
+  assert.deepEqual(it.buildInput('p', 'landscape_16_9', null, { enable_prompt_expansion: false, seed: 7 }), { prompt: 'p', image_size: 'landscape_16_9', enable_prompt_expansion: false, seed: 7 });
+  assert.deepEqual(it.buildInput('p', 'auto', null, { width: 3072, height: 2048 }).image_size, { width: 3072, height: 2048 });
+  assert.throws(() => it.buildInput('p', 'auto', null, { width: 3000, height: 2048 }), /multiple of 32/);
+  assert.throws(() => it.buildInput('p', 'auto', null, { width: 2048 }), /together/);
+  assert.throws(() => it.buildInput('p', 'auto', null, { width: 4096, height: 512 }), /6 ×/);
+  assert.deepEqual(ie.buildInput('p', undefined, ['src', 'r1', 'r2'], {}), { prompt: 'p', image_url: 'src', image_size: 'auto', reference_image_urls: ['r1', 'r2'] });
+  assert.throws(() => ie.buildInput('p', 'auto', ['s', 'a', 'b', 'c', 'd', 'e'], {}), /at most 4/);
+  assert.equal(img({ model: 'ideogram/v4-6-dev-text-to-image' }).credits, 5, '2:3 default → 1664×2496 → 2K tier');
+  assert.equal(img({ model: 'ideogram/v4-6-dev-text-to-image', model_options: { width: 3072, height: 2048 } }).credits, 10, '> 2048² px → 4K tier');
+  assert.equal(img({ model: 'ideogram/v4-6-dev-text-to-image', model_options: { width: 4096, height: 1024 } }).credits, 5, 'exactly 2048² px is still 2K');
+  assert.equal(img({ model: 'ideogram/v4-6-dev-edit', image_urls: ['s'] }).uncertain, true, 'edit auto follows the source size');
+  assert.equal(img({ model: 'ideogram/v4-6-dev-edit', image_urls: ['s'], aspect_ratio: 'square_hd' }).credits, 5);
+
+  // Kling 4.5 Preview
+  assert.deepEqual(V['kling-4-5-preview/text-to-video'].buildInput('p', undefined, [], {}), { prompt: 'p', aspect_ratio: 'auto', resolution: '480p', duration: 5 });
+  assert.deepEqual(V['kling-4-5-preview/image-to-video'].buildInput('', undefined, ['f', 'l'], { resolution: '1080p', duration: 45 }),
+    { first_frame_url: 'f', resolution: '1080p', duration: 45, last_frame_url: 'l' });
+  assert.equal(est('kling-4-5-preview/text-to-video', {}).credits, 44, '480p × 5 s');
+  assert.equal(est('kling-4-5-preview/image-to-video', { resolution: '1080p', duration: 10 }).credits, 354);
+
+  // Seedance 2.6
+  const sd = V['bytedance/seedance-2-6'];
+  assert.deepEqual(sd.buildInput('p', '16:9', [], {}), { prompt: 'p', aspect_ratio: '16:9', duration: 5, resolution: '720p' });
+  assert.equal(sd.buildInput('p', '16:9', ['f'], {}).aspect_ratio, 'adaptive', 'first frame forces adaptive');
+  const ed = sd.buildInput('p', '16:9', [], { reference_video_urls: ['v'], omni_reference_task_type: 'edit' });
+  assert.deepEqual([ed.duration, ed.aspect_ratio], [-1, 'adaptive']);
+  assert.throws(() => sd.buildInput('p', '16:9', [], { omni_reference_task_type: 'extend', reference_image_urls: ['i'] }), /needs reference_video_urls/);
+  assert.throws(() => sd.buildInput('p', '16:9', [], { reference_image_urls: Array(31).fill('i') }), /30 reference images/);
+  assert.throws(() => sd.buildInput('p', '16:9', [], { duration: 3 }), /4-30/);
+  assert.equal(est('bytedance/seedance-2-6', {}).credits, 332.5, '720p × 5 s');
+  assert.equal(est('bytedance/seedance-2-6', { resolution: '4k', duration: 4 }).credits, 1068);
+  assert.equal(est('bytedance/seedance-2-6', { resolution: '1080p', duration: 5, reference_video_urls: ['v'] }).credits, 1005, '100.5 × (5 out + ~5 in)');
+
+  // Muse Video 2.0
+  const mu = V['muse/video-2-0'];
+  assert.deepEqual(mu.buildInput('p', undefined, [], {}), { prompt: 'p', ratio: '16:9', resolution: '720p', duration: 10 });
+  assert.deepEqual(mu.buildInput('p', 'auto', ['a'], { previous_video: 'v0', duration: -1 }), { prompt: 'p', ratio: 'auto', resolution: '720p', duration: -1, reference_images: ['a'], previous_video: 'v0' });
+  assert.throws(() => mu.buildInput('p', '16:9', [], { duration: 3 }), /4-30/);
+  assert.throws(() => mu.buildInput('p', '16:9', [], { reference_videos: Array(6).fill('v') }), /5 reference videos/);
+  assert.equal(est('muse/video-2-0', {}).credits, 60, '6 cr/s × 10 s');
+  assert.equal(est('muse/video-2-0', { duration: -1 }).credits, 180, '-1 → longest (30 s), never negative');
+  assert.equal(est('bytedance/seedance-2-6', { duration: -1 }).credits, 1995, '66.5 × 30 s');
+  assert.equal(est('bytedance/seedance-2-5-flash', { duration: -1, reference_video_urls: ['v'], omni_reference_task_type: 'edit' }).credits, 1530, '25.5 × (30 + 30)');
+  assert.equal(est('bytedance/seedance-2-5-flash', { duration: -1 }).uncertain, true);
+
+  for (const k of ['kling-4-5-preview/text-to-video', 'kling-4-5-preview/image-to-video', 'bytedance/seedance-2-6', 'muse/video-2-0']) {
+    assert.equal(typeof PRICING[k], 'number', `${k} priced`);
+    assert.ok(PRICING_ESTIMATED.has(k), `${k} is a published-price estimate`);
+  }
+});

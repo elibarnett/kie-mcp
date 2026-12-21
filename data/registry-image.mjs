@@ -23,6 +23,41 @@ function minimaxH3ImageInput(id, prompt, aspectRatio, imageUrls, opts) {
   return input;
 }
 
+// Ideogram 4.6 Dev (Dec 2026, #164): image_size is a preset name (passed as aspect_ratio) or a
+// custom { width, height } (each 256-4096 px, a multiple of 32, long side ≤ 6 × short side).
+// Billed per image by OUTPUT size: ≤ 2048×2048 px total = 5 cr, larger (custom sizes only) = 10 cr.
+// Plain ratios (generate_image's default is 2:3) map to exact sizes that stay within the 2K tier (≤ 2048² px).
+const IDEOGRAM46_PRESETS = ['auto', 'square_hd', 'square', 'portrait_4_3', 'portrait_16_9', 'landscape_4_3', 'landscape_16_9'];
+const IDEOGRAM46_RATIO_SIZES = {
+  '1:1': [2048, 2048], '2:3': [1664, 2496], '3:2': [2496, 1664], '3:4': [1728, 2304],
+  '4:3': [2304, 1728], '9:16': [1440, 2560], '16:9': [2560, 1440], '21:9': [2912, 1248],
+};
+function ideogram46Input(id, prompt, aspectRatio, imageUrl, opts) {
+  const input = { prompt };
+  if (imageUrl) input.image_url = imageUrl;
+  const w = opts.width, h = opts.height;
+  if ((w === undefined) !== (h === undefined)) throw new Error(`${id}: width and height must be set together`);
+  if (w !== undefined) {
+    for (const [k, v] of [['width', w], ['height', h]]) {
+      if (!Number.isInteger(v) || v < 256 || v > 4096 || v % 32) throw new Error(`${id}: ${k} must be a whole number 256-4096 and a multiple of 32 (got ${v})`);
+    }
+    if (Math.max(w, h) > 6 * Math.min(w, h)) throw new Error(`${id}: the long side may be at most 6 × the short side`);
+    input.image_size = { width: w, height: h };
+  } else if (IDEOGRAM46_RATIO_SIZES[aspectRatio] && !imageUrl) {
+    const [rw, rh] = IDEOGRAM46_RATIO_SIZES[aspectRatio];
+    input.image_size = { width: rw, height: rh };
+  } else {
+    // Edit: only preset names count — a plain ratio would replace "auto", which keeps the source size and untouched areas.
+    input.image_size = IDEOGRAM46_PRESETS.includes(aspectRatio) ? aspectRatio : 'auto';
+  }
+  if (opts.reference_image_urls?.length) {
+    if (opts.reference_image_urls.length > 4) throw new Error(`${id}: at most 4 reference_image_urls`);
+    input.reference_image_urls = opts.reference_image_urls;
+  }
+  for (const k of ['enable_prompt_expansion', 'seed']) if (opts[k] !== undefined) input[k] = opts[k];
+  return input;
+}
+
 // Kling 4.0 Image (Nov 2026, #144): validate what kie would 422 on, before submitting.
 // Reference images are @image_1… in array order; elements are @Name (2-4 views each);
 // image_urls + elements ≤ 10; series mode needs count 2-10, default mode 1-9.
@@ -1317,6 +1352,46 @@ export const MODEL_REGISTRY = {
     },
     buildInput(prompt, aspectRatio, imageUrls, opts) {
       return { prompt, image_urls: imageUrls, aspect_ratio: aspectRatio, quality: opts.quality || 'basic' };
+    },
+  },
+
+  // ── Ideogram 4.6 Dev (Dec 2026, #164) — 5 cr per image ≤ 2048×2048 px, 10 cr above (custom sizes only) ──
+  'ideogram/v4-6-dev-text-to-image': {
+    name: 'Ideogram 4.6 Dev',
+    description: 'NEW (Dec 2026) — Ideogram 4.6 Dev text-to-image, Ideogram\'s text-in-image strength. Size: aspect_ratio as a ratio (1:1, 2:3 — the tool default —, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9 → the largest exact size within 2048×2048 px) or an Ideogram preset (auto = 2048×2048, square_hd 1024², square 512², portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9), or an exact model_options.width + height (256-4096 px, multiples of 32, ≤ 6:1). 5 cr per image up to 2048×2048 px total; 10 cr for larger (4K — custom sizes only). Prompt expansion is on by default (set enable_prompt_expansion false for detailed prompts: much faster).',
+    capabilities: ['text-rendering', 'typography', 'design', 'logo', 'illustration', '4k', 'custom-size', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'ideogram/v4-6-dev-text-to-image',
+    maxPromptChars: 5000,
+    aspectRatios: ['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9', '21:9', 'auto', 'square_hd', 'square', 'portrait_4_3', 'portrait_16_9', 'landscape_4_3', 'landscape_16_9'],
+    options: {
+      width: { type: 'number', min: 256, max: 4096, description: 'Exact output width (multiple of 32) — set with height; replaces aspect_ratio. Above 2048×2048 px total = 4K tier (10 cr)' },
+      height: { type: 'number', min: 256, max: 4096, description: 'Exact output height (multiple of 32) — set with width' },
+      enable_prompt_expansion: { type: 'boolean', default: true, description: 'Rewrite the prompt into a more detailed one first (kie default on)' },
+      seed: { type: 'number', min: 0, max: 2147483647 },
+    },
+    buildInput(prompt, aspectRatio, _imgs, opts) {
+      return ideogram46Input('ideogram/v4-6-dev-text-to-image', prompt, aspectRatio, null, opts);
+    },
+  },
+  'ideogram/v4-6-dev-edit': {
+    name: 'Ideogram 4.6 Dev Edit',
+    description: 'NEW (Dec 2026) — Ideogram 4.6 Dev instruction editing: image_urls[0] is the image to edit (JPG/PNG/WEBP ≤ 30 MB), image_urls[1..4] (or model_options.reference_image_urls) are up to 4 references to combine in. The output keeps the source size by default (Ideogram "auto": untouched parts stay as they are); aspect_ratio takes only an Ideogram preset name (square_hd, square, portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9 — plain ratios like 2:3 are ignored), or set an exact model_options.width + height. 5 cr per image up to 2048×2048 px of OUTPUT, 10 cr above — with "auto" that is the source image\'s size.',
+    capabilities: ['editing', 'text-rendering', 'multi-reference', 'custom-size', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'ideogram/v4-6-dev-edit',
+    requiresImage: true,
+    maxPromptChars: 5000,
+    aspectRatios: [],   // presets are read in buildInput; plain ratios (incl. the tool's 2:3 default) fall back to "auto"
+    options: {
+      reference_image_urls: { type: 'array', description: 'Up to 4 reference images (default: image_urls[1..4])' },
+      width: { type: 'number', min: 256, max: 4096, description: 'Exact output width (multiple of 32) — set with height. Above 2048×2048 px total = 10 cr' },
+      height: { type: 'number', min: 256, max: 4096, description: 'Exact output height (multiple of 32) — set with width' },
+      seed: { type: 'number', min: 0, max: 2147483647 },
+    },
+    buildInput(prompt, aspectRatio, imageUrls, opts) {
+      const refs = opts.reference_image_urls ?? (imageUrls || []).slice(1);
+      return ideogram46Input('ideogram/v4-6-dev-edit', prompt, aspectRatio, imageUrls?.[0], { ...opts, reference_image_urls: refs });
     },
   },
 

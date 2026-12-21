@@ -2,6 +2,44 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.16.0] — 2026-12-21
+
+Closes #164, #165, #166 and #167, all filed by this week's live check. Seed3D 3.0 (#168) is held: 3D output needs a new tool and a design decision.
+
+Every slug was confirmed alive with a free invalid request (kie answers 422 and charges nothing), and every option name, enum and limit was checked against kie's docs. Prices are kie's published rates from its marketing pages (2026-12-21).
+
+### Added
+
+- **Ideogram 4.6 Dev** (`ideogram/v4-6-dev-text-to-image`, `ideogram/v4-6-dev-edit`, #164) in `generate_image`. Billed per image by **output size: 5 cr up to 2048×2048 px total, 10 cr above** (only reachable with an exact `model_options.width` + `height`, 256–4096 px, multiples of 32, ≤ 6:1).
+  - Text-to-image: `aspect_ratio` takes a plain ratio (1:1, 2:3 — the tool default —, 3:2, 3:4, 4:3, 9:16, 16:9, 21:9), mapped to the largest exact size within 2048×2048 px, or an Ideogram preset (`auto` = 2048×2048, `square_hd`, `square`, `portrait_*`, `landscape_*`). `enable_prompt_expansion` (default on) and `seed`.
+  - Edit: `image_urls[0]` is the image to edit, `image_urls[1..4]` up to 4 references. The output keeps the source size by default (kie's `auto`, which also leaves untouched areas as they are); plain ratios are ignored so the tool's 2:3 default doesn't replace it. With `auto` the estimate is flagged uncertain, since a source larger than 2048×2048 px bills 10 cr.
+- **Kling 4.5 Preview** (`kling-4-5-preview/text-to-video`, `kling-4-5-preview/image-to-video`, #165): any whole 3–45 s, 480p / 1080p at **8.8 / 35.4 cr per second** (kie's limited-time promo price). I2V takes a first frame and an optional last frame. kie has no duration default (the model picks, up to 30 s), so the MCP always sends one: 5 s at 480p (44 cr) by default.
+- **Seedance 2.6** (`bytedance/seedance-2-6`, #166): same modes as Seedance 2.5 Flash (text-to-video, first/last frame, or references: ≤ 30 images, ≤ 10 videos, ≤ 10 audio clips, with edit / extend), at 720p / 1080p / 4K. **66.5 / 167.5 / 267 cr per second**; with reference video 40.5 / 100.5 / 165.5 × (input + output seconds). kie marks these prices as beta. Adds `nsfw_checker`.
+- **Muse Video 2.0** (`muse/video-2-0`, #167): 720p text-to-video and multi-reference video (≤ 20 images, ≤ 5 videos, ≤ 5 audio clips, referenced as @Image1 / @Video1 / @Audio1), `previous_video` shot continuation, 4–30 s or -1. **6 cr per second** of output; default 10 s (60 cr).
+
+### Changed
+
+- `estimateCallCredits` prices Ideogram 4.6 Dev by output pixels (custom width × height above 2048 × 2048 = the 10 cr tier).
+
+### Fixed
+
+- Cost estimates for `duration: -1` (the model picks the length) on per-second video models without their own rule, e.g. Seedance 2.5 Flash, came out negative (−1 × rate), so they passed any `max_credits` cap. They now assume the model's longest duration and are flagged uncertain. HappyWan's own rule (15 s) is unchanged.
+
+### Live
+
+| Call | Estimate | Charged |
+|---|---|---|
+| Ideogram 4.6 Dev T2I, default 2:3 (1664×2496 output) | 5 cr | 5 cr |
+| Ideogram 4.6 Dev T2I, custom 3072×2048 (4K tier) | 10 cr | 10 cr |
+
+Balance 412.53 → 397.53 (−15.00), equal to the reported charges. Ideogram 4.6 Dev is therefore not marked as an estimate.
+
+### Not live-verified
+
+- `kling-4-5-preview/*`, `bytedance/seedance-2-6` and `muse/video-2-0`: published prices only (PRICING_ESTIMATED). No generation or real charge has been observed. They reuse existing per-second and reference-video pricing shapes.
+- Ideogram 4.6 Dev Edit: no paid call. It uses the same per-output-size rule as the measured text-to-image endpoint.
+- `duration: -1` (Seedance 2.6, Muse Video 2.0) is billed on the real length, which the estimate can't know.
+
 ## [5.15.0] — 2026-12-15
 
 Closes #157 and #158, and covers the text-to-video and image-to-video part of #161 (Reference-to-Video stays open there). All were filed by the live check. Built to Eli's decisions of 2026-12-15: extend the existing tools, HappyWan defaults to 5 s with -1 allowed, and free checks only.
