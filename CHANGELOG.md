@@ -2,6 +2,31 @@
 
 All notable changes to kie-mcp will be documented here.
 
+## [5.17.0] — 2026-12-29
+
+Closes #170, #171 and #173, all filed by this week's live check. Held: Kling 4.5 Preview draft mode + Draft-to-Video (#172, needs a ~168 cr paid test, over the 100 cr budget) and ACE Music V1 Flash (#174, needs a new tool shape).
+
+Every slug was confirmed alive with a free invalid request (kie answers 422 and charges nothing), and every option name, enum and limit was checked against kie's docs. Prices are kie's published rates from its marketing pages (2026-12-29).
+
+### Added
+
+- **Kling 4.5 Preview Reference-to-Video** (`kling-4-5-preview/reference-to-video`, #171) in `generate_video`: 1–9 reference images (`image_urls`, called `@image_1`…`@image_9` in the prompt), any whole 3–45 s, 480p / 1080p, native audio always on, six aspect ratios (16:9 default, no `auto`). Same price as T2V / I2V: **11.8 / 44.2 cr per second**. The MCP always sends a duration: 5 s at 480p (59 cr) by default. Draft mode is not exposed yet (#172).
+- **Muse Image 2.0** (`muse/image-2-0`, #173) in `generate_image`: Meta's image model. Text-to-image, or edit / combine up to 10 input images (`@Image1`…`@Image10`), one image per request. `aspect_ratio` (13 ratios incl. 4:1 / 1:4, `auto` lets the model pick; with input images the tool's 2:3 default is sent as `auto`, so edits keep the source shape), `resolution` 1K / 2K, or an exact `model_options.image_size` "WxH" (262,144–4,608,000 px, 1:4–4:1); `output_format` webp / png / jpeg. **1 cr per image** at any resolution.
+
+### Fixed
+
+- **Kling 4.5 Preview T2V / I2V re-priced** (#170): kie's promo ended; it now charges **11.8 / 44.2 cr per second** at 480p / 1080p (was 8.8 / 35.4 in the MCP). Estimates and `max_credits` guards were about 25% low. The 480p × 5 s default is now 59 cr.
+- Dependencies: transitive `hono` 4.13.19 → 4.13.28 via `npm audit fix` (GHSA-fchq-xxfc-3c5m, low — AWS Lambda adapter Host-header path confusion; this server does not run on Lambda). `npm audit`: 0 vulnerabilities.
+
+### Live
+
+No paid calls — verified against kie's docs and published prices.
+
+### Not live-verified
+
+- `kling-4-5-preview/reference-to-video` and `muse/image-2-0`: published prices only (PRICING_ESTIMATED). They reuse the existing resolution-tier per-second and flat per-image pricing shapes and the standard market flow.
+- `kling-4-5-preview/text-to-video` / `image-to-video`: the new published price is still an estimate; no charge has been observed.
+
 ## [5.16.0] — 2026-12-21
 
 Closes #164, #165, #166 and #167, all filed by this week's live check. Seed3D 3.0 (#168) is held: 3D output needs a new tool and a design decision.

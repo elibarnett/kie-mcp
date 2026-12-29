@@ -1355,6 +1355,46 @@ export const MODEL_REGISTRY = {
     },
   },
 
+  // ── Muse Image 2.0 (Dec 2026, #173) — Meta; one endpoint for T2I / edit / combine, 1 cr per image at 1K or 2K ──
+  'muse/image-2-0': {
+    name: 'Muse Image 2.0 (Meta)',
+    description: 'NEW (Dec 2026) — Meta Muse Image 2.0: text-to-image, or edit / combine up to 10 input images (image_urls, called @Image1…@Image10 in the prompt — say what each is for). Clean lettering and consistent people/products. One image per request, 1 cr at 1K or 2K. Size: aspect_ratio (13 ratios incl. 4:1 / 1:4; "auto" lets the model pick, and resolution then has no effect; with input images the tool\'s 2:3 default becomes auto, keeping the source shape) + resolution 1K / 2K, or model_options.image_size "WxH" (exact pixels, overrides both). Output webp by default.',
+    capabilities: ['text-rendering', 'editing', 'multi-reference', 'composition', 'photorealistic', 'custom-size', 'cheap', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'muse/image-2-0',
+    maxPromptChars: 32000,
+    aspectRatios: ['auto', '1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1'],
+    options: {
+      resolution: { type: 'string', enum: ['1K', '2K'], default: '1K', description: 'Same price (1 cr). Only applies with a specific aspect_ratio (ignored with auto)' },
+      image_size: { type: 'string', description: 'Exact output size "WxH", e.g. "1280x720" — overrides aspect_ratio + resolution. 262,144-4,608,000 px total, ratio 1:4-4:1' },
+      output_format: { type: 'string', enum: ['webp', 'png', 'jpeg'], default: 'webp' },
+    },
+    buildInput(prompt, aspectRatio, imageUrls, opts) {
+      const id = 'muse/image-2-0';
+      const input = { prompt };
+      if (imageUrls?.length) {
+        if (imageUrls.length > 10) throw new Error(`${id}: at most 10 input images (got ${imageUrls.length})`);
+        input.images = imageUrls;
+      }
+      if (opts.image_size) {
+        const m = /^(\d+)x(\d+)$/.exec(String(opts.image_size));
+        if (!m) throw new Error(`${id}: image_size must be "WxH", e.g. "1280x720"`);
+        const [w, h] = [Number(m[1]), Number(m[2])];
+        const px = Math.ceil(w / 16) * 16 * Math.ceil(h / 16) * 16;
+        if (px < 262144 || px > 4608000) throw new Error(`${id}: image_size must be 262,144-4,608,000 px in total (got ${w}x${h})`);
+        if (Math.max(w, h) > 4 * Math.min(w, h)) throw new Error(`${id}: image_size aspect ratio must be between 1:4 and 4:1`);
+        input.image_size = `${w}x${h}`;
+      } else {
+        // With input images, generate_image's 2:3 default would reshape the edit: send "auto" (keeps the
+        // reference's shape) unless another ratio was asked for. An exact 2:3 edit can use image_size.
+        input.aspect_ratio = !aspectRatio || (imageUrls?.length && aspectRatio === '2:3') ? 'auto' : aspectRatio;
+        if (opts.resolution) input.resolution = opts.resolution;
+      }
+      if (opts.output_format) input.output_format = opts.output_format;
+      return input;
+    },
+  },
+
   // ── Ideogram 4.6 Dev (Dec 2026, #164) — 5 cr per image ≤ 2048×2048 px, 10 cr above (custom sizes only) ──
   'ideogram/v4-6-dev-text-to-image': {
     name: 'Ideogram 4.6 Dev',

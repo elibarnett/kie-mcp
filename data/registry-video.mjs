@@ -1412,11 +1412,11 @@ export const VIDEO_MODEL_REGISTRY = {
       return { prompt, first_frame_url: imageUrls[0], duration: opts.duration ?? 5, resolution: '720p', aspect_ratio: aspectRatio || '16:9' };
     },
   },
-  // ── Kling 4.5 Preview (Dec 2026, #165) — 480p 8.8 / 1080p 35.4 cr/s on output seconds (kie promo price).
+  // ── Kling 4.5 Preview (Dec 2026, #165) — 480p 11.8 / 1080p 44.2 cr/s on output seconds (promo 8.8 / 35.4 ended, #170).
   //    kie has no duration default (the model picks, else 30 s, billed on the real length); the MCP always sends one. ──
   'kling-4-5-preview/text-to-video': {
     name: 'Kling 4.5 Preview T2V',
-    description: 'NEW (Dec 2026) — Kling 4.5 Preview text-to-video: any whole 3-45 s, 480p or 1080p, native audio. 8.8 cr/s at 480p, 35.4 at 1080p (kie\'s limited-time promo price). aspect_ratio "auto" lets the model follow the prompt (16:9 otherwise). MCP defaults: 480p, 5 s (44 cr); kie\'s own default is 1080p.',
+    description: 'NEW (Dec 2026) — Kling 4.5 Preview text-to-video: any whole 3-45 s, 480p or 1080p, native audio. 11.8 cr/s at 480p, 44.2 at 1080p. aspect_ratio "auto" lets the model follow the prompt (16:9 otherwise). MCP defaults: 480p, 5 s (59 cr); kie\'s own default is 1080p.',
     capabilities: ['cinematic', 'audio', 'long-form', 'latest', 'new'],
     type: 'market',
     apiModel: 'kling-4.5-preview/text-to-video',
@@ -1424,7 +1424,7 @@ export const VIDEO_MODEL_REGISTRY = {
     aspectRatios: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     options: {
       duration: { type: 'number', min: 3, max: 45, default: 5, description: 'Whole seconds, 3-45 (always sent, so the cost is known upfront)' },
-      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '8.8 / 35.4 cr per second' },
+      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '11.8 / 44.2 cr per second' },
     },
     buildInput(prompt, aspectRatio, _imgs, opts) {
       return { prompt, aspect_ratio: aspectRatio || 'auto', resolution: opts.resolution || '480p', duration: opts.duration ?? 5 };
@@ -1432,7 +1432,7 @@ export const VIDEO_MODEL_REGISTRY = {
   },
   'kling-4-5-preview/image-to-video': {
     name: 'Kling 4.5 Preview I2V',
-    description: 'NEW (Dec 2026) — Kling 4.5 Preview image-to-video: image_urls[0] is the first frame, image_urls[1] an optional last frame (JPG/PNG ≤ 30 MB, ≥ 300 px, 2:5-5:2). Any whole 3-45 s, 480p or 1080p, prompt optional. Same price as the T2V: 8.8 / 35.4 cr/s. MCP defaults: 480p, 5 s (44 cr).',
+    description: 'NEW (Dec 2026) — Kling 4.5 Preview image-to-video: image_urls[0] is the first frame, image_urls[1] an optional last frame (JPG/PNG ≤ 30 MB, ≥ 300 px, 2:5-5:2). Any whole 3-45 s, 480p or 1080p, prompt optional. Same price as the T2V: 11.8 / 44.2 cr/s. MCP defaults: 480p, 5 s (59 cr).',
     capabilities: ['image-to-video', 'first-last-frame', 'audio', 'long-form', 'latest', 'new'],
     type: 'market',
     apiModel: 'kling-4.5-preview/image-to-video',
@@ -1441,13 +1441,31 @@ export const VIDEO_MODEL_REGISTRY = {
     aspectRatios: [],
     options: {
       duration: { type: 'number', min: 3, max: 45, default: 5, description: 'Whole seconds, 3-45 (always sent, so the cost is known upfront)' },
-      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '8.8 / 35.4 cr per second' },
+      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '11.8 / 44.2 cr per second' },
     },
     buildInput(prompt, _ar, imageUrls, opts) {
       const input = { first_frame_url: imageUrls[0], resolution: opts.resolution || '480p', duration: opts.duration ?? 5 };
       if (imageUrls[1]) input.last_frame_url = imageUrls[1];
       if (prompt) input.prompt = prompt;
       return input;
+    },
+  },
+  'kling-4-5-preview/reference-to-video': {
+    name: 'Kling 4.5 Preview R2V',
+    description: 'NEW (Dec 2026) — Kling 4.5 Preview reference-to-video: 1-9 reference images (image_urls, JPG/PNG ≤ 30 MB, ≥ 300 px, 2:5-5:2) called @image_1…@image_9 in the prompt (the underscore is required). Any whole 3-45 s, 480p or 1080p, native audio (always on). The opening may briefly show the reference images (Kling behaviour, not trimmed). Same price as the T2V: 11.8 / 44.2 cr/s. MCP defaults: 480p, 5 s, 16:9 (59 cr).',
+    capabilities: ['character', 'multi-reference', 'audio', 'long-form', 'latest', 'new'],
+    type: 'market',
+    apiModel: 'kling-4.5-preview/reference-to-video',
+    requiresImage: true,
+    maxPromptChars: 20000,
+    aspectRatios: ['16:9', '9:16', '1:1', '21:9', '4:3', '3:4'],
+    options: {
+      duration: { type: 'number', min: 3, max: 45, default: 5, description: 'Whole seconds, 3-45 (always sent, so the cost is known upfront)' },
+      resolution: { type: 'string', enum: ['480p', '1080p'], default: '480p', description: '11.8 / 44.2 cr per second' },
+    },
+    buildInput(prompt, aspectRatio, imageUrls, opts) {
+      if (imageUrls.length > 9) throw new Error(`kling-4-5-preview/reference-to-video: at most 9 reference images (got ${imageUrls.length})`);
+      return { prompt, image_urls: imageUrls, aspect_ratio: aspectRatio || '16:9', resolution: opts.resolution || '480p', duration: opts.duration ?? 5 };
     },
   },
   'kling-3-omni/reference-to-video': {

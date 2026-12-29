@@ -1,10 +1,10 @@
 {
   "name": "kie-mcp",
   "mcpName": "io.github.elibarnett/kie-mcp",
-  "version": "5.16.0",
+  "version": "5.17.0",
   "private": false,
   "type": "module",
-  "description": "MCP server for kie.ai \u2014 60+ image models, 85+ video models, 20+ audio tools with deep model intelligence",
+  "description": "MCP server for kie.ai — 60+ image models, 85+ video models, 20+ audio tools with deep model intelligence",
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",

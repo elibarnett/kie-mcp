@@ -888,8 +888,8 @@ test('v5.16.0 — Ideogram 4.6 Dev (#164), Kling 4.5 Preview (#165), Seedance 2.
   assert.deepEqual(V['kling-4-5-preview/text-to-video'].buildInput('p', undefined, [], {}), { prompt: 'p', aspect_ratio: 'auto', resolution: '480p', duration: 5 });
   assert.deepEqual(V['kling-4-5-preview/image-to-video'].buildInput('', undefined, ['f', 'l'], { resolution: '1080p', duration: 45 }),
     { first_frame_url: 'f', resolution: '1080p', duration: 45, last_frame_url: 'l' });
-  assert.equal(est('kling-4-5-preview/text-to-video', {}).credits, 44, '480p × 5 s');
-  assert.equal(est('kling-4-5-preview/image-to-video', { resolution: '1080p', duration: 10 }).credits, 354);
+  assert.equal(est('kling-4-5-preview/text-to-video', {}).credits, 59, '480p × 5 s (11.8 cr/s since #170)');
+  assert.equal(est('kling-4-5-preview/image-to-video', { resolution: '1080p', duration: 10 }).credits, 442);
 
   // Seedance 2.6
   const sd = V['bytedance/seedance-2-6'];
@@ -920,4 +920,43 @@ test('v5.16.0 — Ideogram 4.6 Dev (#164), Kling 4.5 Preview (#165), Seedance 2.
     assert.equal(typeof PRICING[k], 'number', `${k} priced`);
     assert.ok(PRICING_ESTIMATED.has(k), `${k} is a published-price estimate`);
   }
+});
+
+test('v5.17.0 — Kling 4.5 Preview re-price (#170) + R2V (#171), Muse Image 2.0 (#173)', async () => {
+  const { MODEL_REGISTRY: I, VIDEO_MODEL_REGISTRY: V, estimateCallCredits } = await import('../server.mjs');
+  const { PRICING, PRICE_TIERS, PRICING_ESTIMATED } = await import('../data/pricing.mjs');
+  const est = (model, model_options, extra = {}) => estimateCallCredits('generate_video', { model, model_options, ...extra });
+
+  // Kling 4.5 Preview: promo ended — 11.8 / 44.2 cr/s for all three
+  for (const k of ['text-to-video', 'image-to-video', 'reference-to-video']) {
+    const id = `kling-4-5-preview/${k}`;
+    assert.equal(PRICING[id], 11.8, id);
+    assert.deepEqual(PRICE_TIERS[id].prices, { '480p': 11.8, '1080p': 44.2 }, id);
+    assert.ok(PRICING_ESTIMATED.has(id), `${id} is a published-price estimate`);
+  }
+  const r2v = V['kling-4-5-preview/reference-to-video'];
+  assert.equal(r2v.apiModel, 'kling-4.5-preview/reference-to-video');
+  assert.equal(r2v.requiresImage, true);
+  assert.deepEqual(r2v.buildInput('@image_1 walks', undefined, ['a'], {}), { prompt: '@image_1 walks', image_urls: ['a'], aspect_ratio: '16:9', resolution: '480p', duration: 5 });
+  assert.deepEqual(r2v.buildInput('p', '9:16', ['a', 'b'], { resolution: '1080p', duration: 45 }), { prompt: 'p', image_urls: ['a', 'b'], aspect_ratio: '9:16', resolution: '1080p', duration: 45 });
+  assert.throws(() => r2v.buildInput('p', '16:9', Array(10).fill('x'), {}), /at most 9/);
+  assert.ok(!r2v.aspectRatios.includes('auto'), 'R2V has no auto ratio');
+  assert.equal(est('kling-4-5-preview/reference-to-video', {}, { image_urls: ['a'] }).credits, 59, '480p × 5 s');
+  assert.equal(est('kling-4-5-preview/reference-to-video', { resolution: '1080p', duration: 10 }, { image_urls: ['a'] }).credits, 442);
+
+  // Muse Image 2.0
+  const mu = I['muse/image-2-0'];
+  assert.equal(mu.apiModel, 'muse/image-2-0');
+  assert.deepEqual(mu.buildInput('p', undefined, [], {}), { prompt: 'p', aspect_ratio: 'auto' });
+  assert.deepEqual(mu.buildInput('p', '16:9', ['a', 'b'], { resolution: '2K', output_format: 'png' }), { prompt: 'p', images: ['a', 'b'], aspect_ratio: '16:9', resolution: '2K', output_format: 'png' });
+  assert.equal(mu.buildInput('p', '2:3', ['src'], {}).aspect_ratio, 'auto', 'edit: the tool 2:3 default keeps the source shape');
+  assert.equal(mu.buildInput('p', '2:3', [], {}).aspect_ratio, '2:3', 'T2I keeps 2:3');
+  assert.deepEqual(mu.buildInput('p', '2:3', null, { image_size: '1280x720', resolution: '2K' }), { prompt: 'p', image_size: '1280x720' }, 'image_size overrides ratio + resolution');
+  assert.throws(() => mu.buildInput('p', 'auto', Array(11).fill('x'), {}), /at most 10/);
+  assert.throws(() => mu.buildInput('p', 'auto', [], { image_size: '1280*720' }), /WxH/);
+  assert.throws(() => mu.buildInput('p', 'auto', [], { image_size: '256x256' }), /262,144/);
+  assert.throws(() => mu.buildInput('p', 'auto', [], { image_size: '4000x800' }), /1:4 and 4:1/);
+  const e = estimateCallCredits('generate_image', { model: 'muse/image-2-0', model_options: { resolution: '2K' } });
+  assert.equal(e.credits, 1, 'flat 1 cr at 1K or 2K');
+  assert.equal(e.uncertain, true, 'published price, not live-verified');
 });
